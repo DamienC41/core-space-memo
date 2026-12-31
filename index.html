@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Core Space" />
-  <title>Core Space — Fiche Mémo &amp; Campagne</title>
+  <title>Core Space — Équipages, Tour &amp; Campagne</title>
   <style>
     :root { --bg:#0b1018; --panel:#131b29; --panel-2:#192436; --text:#e6edf7; --muted:#9fb0c7; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --danger:#ef4444; --border:rgba(255,255,255,.14); }
     * { box-sizing:border-box; }
@@ -18,13 +18,14 @@
     button.ok { border-color:rgba(34,197,94,.55); background:rgba(34,197,94,.2); }
     button.warn { border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.18); color:#fde68a; }
     button.danger { border-color:rgba(239,68,68,.5); background:rgba(239,68,68,.18); color:#fca5a5; }
-    main { max-width:1060px; margin:0 auto; padding:12px; }
+    main { max-width:1080px; margin:0 auto; padding:12px; }
     .panel { display:none; }
     .panel.active { display:block; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:10px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(275px,1fr)); gap:10px; }
     .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; }
+    .card.turn-crew { border-color:var(--accent); box-shadow:0 0 0 1px rgba(56,189,248,.35); }
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
-    input, textarea { background:rgba(0,0,0,.35); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:.9rem; }
+    input, textarea, select { background:rgba(0,0,0,.35); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:.9rem; }
     textarea { width:100%; min-height:80px; }
     ul.loot { list-style:none; padding:0; margin:8px 0 0; }
     ul.loot li { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.07); font-size:.88rem; }
@@ -35,10 +36,13 @@
     .phase-steps { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
     .phase-pill { padding:4px 9px; border-radius:999px; font-size:.8rem; border:1px solid var(--border); background:rgba(0,0,0,.25); }
     .phase-pill.current { border-color:var(--accent); background:rgba(56,189,248,.22); font-weight:600; }
-    .cat-tag { display:inline-block; font-size:.74rem; padding:1px 7px; border-radius:999px; background:rgba(56,189,248,.16); color:#7dd3fc; margin-left:6px; }
+    .tag { display:inline-block; font-size:.74rem; padding:2px 7px; border-radius:999px; background:rgba(56,189,248,.16); color:#7dd3fc; margin-left:6px; }
+    .tag.p1 { background:rgba(245,158,11,.2); color:#fde68a; border:1px solid rgba(245,158,11,.45); }
+    .char-box { border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:9px; margin-top:8px; background:rgba(0,0,0,.18); }
+    .char-box.acted { opacity:.62; }
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:14px; z-index:40; }
     .modal-bg.open { display:flex; }
-    .modal { width:100%; max-width:600px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; max-height:88vh; overflow:auto; }
+    .modal { width:100%; max-width:620px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; max-height:88vh; overflow:auto; }
     .err { display:none; background:#7f1d1d; color:#fecaca; padding:8px 12px; font-size:.85rem; }
     table { width:100%; border-collapse:collapse; font-size:.88rem; }
     th, td { border-bottom:1px solid var(--border); padding:6px 4px; text-align:left; }
@@ -49,7 +53,7 @@
   <header>
     <div>
       <strong>Core Space</strong>
-      <span id="hud" style="margin-left:8px; color:var(--muted);">Tour 1 · Mission 1 · UA 0</span>
+      <span id="hud" style="margin-left:8px; color:var(--muted);">Tour 1 · Mission 1 · 1er joueur : —</span>
     </div>
     <div class="top-actions">
       <button id="btn-turn" type="button" class="warn">Tour suivant</button>
@@ -60,8 +64,8 @@
   </header>
 
   <nav class="tabs">
-    <button type="button" class="tab-btn active" data-tab="chars">Personnages &amp; Tour</button>
-    <button type="button" class="tab-btn" data-tab="campaign">Campagne &amp; Vaisseau</button>
+    <button type="button" class="tab-btn active" data-tab="chars">Équipages &amp; Tour</button>
+    <button type="button" class="tab-btn" data-tab="campaign">Vaisseaux &amp; Campagne</button>
     <button type="button" class="tab-btn" data-tab="icons">Icônes &amp; Règles</button>
     <button type="button" class="tab-btn" data-tab="notes">Notes</button>
   </nav>
@@ -69,59 +73,59 @@
   <main>
     <section id="panel-chars" class="panel active">
       <div class="phase-box">
-        <div class="row" style="margin:0;">
+        <div class="row" style="margin:0; flex-wrap:wrap;">
           <div>
-            <strong id="phase-title">Phase 1/3 — Activation &amp; Actions d'équipage</strong>
-            <div id="phase-desc" class="item-effect">Dépensez les actions restantes (déplacement, tir, fouille, interaction). Gardez l'Effort pour les jets critiques.</div>
+            <strong id="alt-banner">Activation : —</strong>
+            <div id="phase-desc" class="item-effect"></div>
           </div>
-          <button id="btn-next-phase" type="button">Phase suivante</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <label for="p1-select" class="item-effect" style="margin:0;">1er joueur :</label>
+            <select id="p1-select"></select>
+            <button id="btn-pass-alt" type="button" class="ok">Équipage suivant</button>
+            <button id="btn-next-phase" type="button">Phase suivante</button>
+          </div>
         </div>
         <div class="phase-steps" id="phase-pills"></div>
       </div>
 
       <div class="card">
         <div class="row" style="justify-content:flex-start; flex-wrap:wrap;">
-          <input id="char-name" type="text" placeholder="Nom du personnage..." style="flex:1; min-width:160px;" />
-          <input id="char-ap" type="number" value="2" min="1" max="6" title="Actions par tour" style="width:74px;" />
-          <button id="btn-add-char" type="button" class="ok">+ Ajouter</button>
+          <input id="crew-name" type="text" placeholder="Nom du nouvel équipage..." style="flex:1; min-width:160px;" />
+          <input id="crew-ship" type="text" placeholder="Nom du vaisseau..." style="flex:1; min-width:160px;" />
+          <button id="btn-add-crew" type="button" class="ok">+ Équipage</button>
         </div>
       </div>
-      <div id="chars-list" class="grid"></div>
+
+      <div id="crews-grid" class="grid"></div>
     </section>
 
     <section id="panel-campaign" class="panel">
-      <div class="grid">
-        <div class="card">
-          <h3>Économie</h3>
+      <div class="card">
+        <h3>Campagne</h3>
+        <div class="grid">
           <div class="row"><label>Mission</label><input id="cmp-mission" type="number" min="1" style="width:80px;" /></div>
-          <div class="row"><label>UA / Crédits</label><input id="cmp-ua" type="number" min="0" style="width:80px;" /></div>
-        </div>
-        <div class="card">
-          <h3>Vaisseau</h3>
-          <div class="row"><label>Nom</label><input id="ship-name" type="text" style="width:160px;" /></div>
-          <div class="row"><label>Coque</label><input id="ship-hull" type="number" style="width:80px;" /></div>
-          <textarea id="ship-mods" placeholder="Modules, améliorations..."></textarea>
-        </div>
-        <div class="card">
-          <h3>Soute partagée (armes &amp; objets)</h3>
-          <div class="row" style="justify-content:flex-start;">
-            <input id="cargo-input" type="text" placeholder="Ex: Fusil laser 🎯 ⚡" style="flex:1;" />
-            <button id="btn-add-cargo" type="button" class="ok">+ Objet</button>
+          <div class="row">
+            <label>Rotation 1er joueur</label>
+            <select id="cmp-rotate">
+              <option value="auto">Automatique à chaque tour</option>
+              <option value="manual">Fixe / Manuel</option>
+            </select>
           </div>
-          <div class="icon-bar" data-target="cargo-input"></div>
-          <div id="cargo-preview" class="item-effect"></div>
-          <ul id="cargo-list" class="loot"></ul>
         </div>
       </div>
+
+      <div id="ships-grid" class="grid"></div>
+
       <div class="card">
-        <h3>XP &amp; Points de compétence</h3>
+        <h3>XP &amp; Points de compétence (par équipage)</h3>
         <table>
-          <thead><tr><th>Personnage</th><th>XP</th><th>PC</th><th>Compétences</th></tr></thead>
+          <thead><tr><th>Équipage</th><th>Personnage</th><th>XP</th><th>PC</th><th>Compétences</th></tr></thead>
           <tbody id="xp-body"></tbody>
         </table>
       </div>
+
       <div class="card">
-        <h3>Historique</h3>
+        <h3>Historique des missions</h3>
         <ul id="history-list" style="padding-left:18px; margin:0;"></ul>
       </div>
     </section>
@@ -135,10 +139,9 @@
       <div class="card">
         <h3>Aide-mémoire rapide des litiges</h3>
         <ul class="loot">
+          <li><div><strong>Alternance d'équipage</strong><span class="item-effect">À partir du 1er joueur, chaque équipage active 1 personnage à son tour, puis passe au suivant. Si un équipage n'a plus de perso disponible, il est sauté.</span></div></li>
           <li><div><strong>Ligne de vue</strong><span class="item-effect">Centre à centre ; un obstacle bloque s'il touche le trait.</span></div></li>
-          <li><div><strong>Couvert &amp; Blocage</strong><span class="item-effect">Appliquer la réduction d'icône/couvert avant de compter les dégâts.</span></div></li>
-          <li><div><strong>Fouille &amp; Événements</strong><span class="item-effect">Résoudre le jeton de fouille ; si 🚨 Alerte apparaît, monter l'hostilité.</span></div></li>
-          <li><div><strong>Fin de tour</strong><span class="item-effect">Vérifier les états actifs, puis cliquer sur Tour suivant pour recharger actions &amp; compétences.</span></div></li>
+          <li><div><strong>Fouille &amp; Événements</strong><span class="item-effect">Résoudre le jeton ; si 🚨 Alerte apparaît, monter la tension.</span></div></li>
         </ul>
       </div>
     </section>
@@ -154,10 +157,10 @@
   <div id="end-modal" class="modal-bg">
     <div class="modal">
       <h3 id="end-title" style="margin-top:0;">Fin de mission</h3>
-      <div class="row"><label>UA gagnés</label><input id="end-ua" type="number" value="0" style="width:90px;" /></div>
+      <div class="row"><label>UA gagnés (par équipage)</label><input id="end-ua" type="number" value="0" style="width:90px;" /></div>
       <div class="row"><label>XP par perso</label><input id="end-xp" type="number" value="1" style="width:90px;" /></div>
       <textarea id="end-note" placeholder="Butin, blessure, résumé..."></textarea>
-      <label class="row" style="justify-content:flex-start;"><input id="end-reset" type="checkbox" checked /> Réinitialiser tour &amp; actions</label>
+      <label class="row" style="justify-content:flex-start;"><input id="end-reset" type="checkbox" checked /> Réinitialiser tour, actions &amp; rotation</label>
       <div class="row" style="justify-content:flex-end;">
         <button id="end-cancel" type="button">Annuler</button>
         <button id="end-save" type="button" class="ok">Enregistrer</button>
@@ -175,20 +178,19 @@
       </div>
     </div>
   </div>
-
-  <script>
+    <script>
     window.addEventListener('error', function (e) {
       const b = document.getElementById('err-box');
       b.style.display = 'block';
       b.textContent = 'Erreur JS : ' + e.message;
     });
 
-    const KEY = 'core_space_memo_v3_3';
+    const KEY = 'core_space_memo_v3_4';
 
     const PHASES = [
-      { title: 'Phase 1/3 — Activation & Actions d\'équipage', desc: 'Consommez les actions restantes (déplacement, tir, fouille, porte/console). Gardez l\'Effort si besoin.' },
-      { title: 'Phase 2/3 — Menaces, PNJ & Réactions', desc: 'Résolvez les activations adverses, vérifiez la ligne de vue et appliquez les défenses / blocages.' },
-      { title: 'Phase 3/3 — Fin de tour & Préparation', desc: 'Notez les états persistants, puis appuyez sur Tour suivant pour recharger actions et compétences.' }
+      { title: 'Phase 1/3 — Alternance d\'activation', desc: '1 personnage par équipage en alternance à partir du 1er joueur.' },
+      { title: 'Phase 2/3 — Menaces & Réactions', desc: 'Activations adverses, lignes de vue, blocages et réactions.' },
+      { title: 'Phase 3/3 — Fin de tour', desc: 'Vérifier les états, puis cliquer Tour suivant pour faire tourner le 1er joueur.' }
     ];
 
     const ICON_DEFS = [
@@ -209,11 +211,31 @@
     const initial = {
       turn: 1,
       phase: 0,
+      firstPlayerIdx: 0,
+      activeCrewIdx: 0,
+      rotateFirstPlayer: 'auto',
+      mission: 1,
       notes: '',
-      chars: [
-        { id: 1, name: 'Capitaine', ap: 2, apMax: 2, effort: 2, items: ['Pistolet laser 🎯 📏 🔋'], skills: [{ name: 'Tir précis', used: false }] }
-      ],
-      campaign: { mission: 1, ua: 0, ship: { name: '', hull: 6, mods: '', cargo: [] }, roster: [], history: [] }
+      crews: [
+        {
+          id: 1,
+          name: 'Équipage Alpha',
+          ua: 0,
+          ship: { name: 'Vaisseau A', hull: 6, mods: '', cargo: [] },
+          chars: [
+            { id: 101, name: 'Capitaine', ap: 2, apMax: 2, effort: 2, acted: false, xp: 0, sp: 0, skillsText: '', items: ['Pistolet laser 🎯 📏 🔋'], skills: [] }
+          ]
+        },
+        {
+          id: 2,
+          name: 'Équipage Bêta',
+          ua: 0,
+          ship: { name: 'Vaisseau B', hull: 6, mods: '', cargo: [] },
+          chars: [
+            { id: 201, name: 'Pilote', ap: 2, apMax: 2, effort: 2, acted: false, xp: 0, sp: 0, skillsText: '', items: ['Carabine 🎯 ⚡'], skills: [] }
+          ]
+        }
+      ]
     };
 
     let db = JSON.parse(JSON.stringify(initial));
@@ -222,11 +244,28 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         db = Object.assign(JSON.parse(JSON.stringify(initial)), parsed);
-        db.campaign = Object.assign(JSON.parse(JSON.stringify(initial.campaign)), parsed.campaign || {});
-        db.campaign.ship = Object.assign(JSON.parse(JSON.stringify(initial.campaign.ship)), (parsed.campaign && parsed.campaign.ship) || {});
-        if (!Array.isArray(db.campaign.ship.cargo)) db.campaign.ship.cargo = [];
+        if (!Array.isArray(db.crews) || !db.crews.length) db.crews = JSON.parse(JSON.stringify(initial.crews));
       }
     } catch (_) {}
+
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) {}
+      render();
+    }
+
+    function crewHasAvailableChar(crew) {
+      return Array.isArray(crew.chars) && crew.chars.some(ch => !ch.acted);
+    }
+
+    function findNextCrewIdx(fromIdx) {
+      const n = db.crews.length;
+      if (!n) return 0;
+      for (let step = 0; step < n; step++) {
+        const idx = (fromIdx + step) % n;
+        if (crewHasAvailableChar(db.crews[idx])) return idx;
+      }
+      return -1;
+    }
 
     function getLinkedEffects(text) {
       const lower = (text || '').toLowerCase();
@@ -259,39 +298,6 @@
       });
     }
 
-    function save() {
-      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) {}
-      render();
-    }
-
-    function syncRoster() {
-      if (!Array.isArray(db.campaign.roster)) db.campaign.roster = [];
-      db.chars.forEach(c => {
-        if (!db.campaign.roster.some(r => r.name === c.name)) {
-          db.campaign.roster.push({ name: c.name, xp: 0, sp: 0, skills: '' });
-        }
-      });
-    }
-
-    function renderPhase() {
-      const p = PHASES[db.phase % PHASES.length];
-      document.getElementById('phase-title').textContent = p.title;
-      document.getElementById('phase-desc').textContent = p.desc;
-      const pills = document.getElementById('phase-pills');
-      pills.innerHTML = PHASES.map((ph, i) =>
-        `<span class="phase-pill ${i === db.phase ? 'current' : ''}">${i + 1}. ${ph.title.split('—')[1].trim()}</span>`
-      ).join('');
-    }
-
-    function renderIcons() {
-      const q = (document.getElementById('icon-filter').value || '').toLowerCase();
-      const ul = document.getElementById('icon-list');
-      ul.innerHTML = ICON_DEFS
-        .filter(d => (`${d.symbol} ${d.label} ${d.cat} ${d.effect}`).toLowerCase().includes(q))
-        .map(d => `<li><div><strong>${d.symbol} ${d.label}</strong><span class="cat-tag">${d.cat}</span><span class="item-effect">${d.effect}</span></div></li>`)
-        .join('');
-    }
-
     function renderItemRow(it, onDelete) {
       const li = document.createElement('li');
       const effects = getLinkedEffects(it);
@@ -307,144 +313,234 @@
       return li;
     }
 
+    function renderIcons() {
+      const q = (document.getElementById('icon-filter').value || '').toLowerCase();
+      const ul = document.getElementById('icon-list');
+      ul.innerHTML = ICON_DEFS
+        .filter(d => (`${d.symbol} ${d.label} ${d.cat} ${d.effect}`).toLowerCase().includes(q))
+        .map(d => `<li><div><strong>${d.symbol} ${d.label}</strong><span class="tag">${d.cat}</span><span class="item-effect">${d.effect}</span></div></li>`)
+        .join('');
+    }
+
+    function startNewTurn(rotateP1) {
+      db.turn += 1;
+      db.phase = 0;
+      if (rotateP1 && db.rotateFirstPlayer === 'auto' && db.crews.length) {
+        db.firstPlayerIdx = (db.firstPlayerIdx + 1) % db.crews.length;
+      }
+      db.crews.forEach(cr => cr.chars.forEach(ch => {
+        ch.acted = false;
+        ch.ap = ch.apMax || 2;
+        if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
+      }));
+      db.activeCrewIdx = findNextCrewIdx(db.firstPlayerIdx);
+      save();
+    }
+
     function render() {
-      syncRoster();
-      renderPhase();
-      const c = db.campaign;
-      document.getElementById('hud').textContent = `Tour ${db.turn} · Mission ${c.mission} · UA ${c.ua}`;
-      document.getElementById('cmp-mission').value = c.mission;
-      document.getElementById('cmp-ua').value = c.ua;
-      document.getElementById('ship-name').value = c.ship.name || '';
-      document.getElementById('ship-hull').value = c.ship.hull ?? 6;
-      document.getElementById('ship-mods').value = c.ship.mods || '';
+      const n = db.crews.length;
+      db.firstPlayerIdx = ((db.firstPlayerIdx % n) + n) % n;
+      const p1Crew = db.crews[db.firstPlayerIdx];
+      const nextAvail = findNextCrewIdx(db.activeCrewIdx);
+      const currentCrew = nextAvail >= 0 ? db.crews[nextAvail] : null;
+
+      document.getElementById('hud').textContent =
+        `Tour ${db.turn} · Mission ${db.mission} · 1er joueur : ${p1Crew ? p1Crew.name : '—'}`;
+      document.getElementById('cmp-mission').value = db.mission;
+      document.getElementById('cmp-rotate').value = db.rotateFirstPlayer;
       document.getElementById('notes-area').value = db.notes || '';
 
-      const list = document.getElementById('chars-list');
-      list.innerHTML = '';
-      db.chars.forEach((ch, idx) => {
-        if (!Array.isArray(ch.items)) ch.items = [];
-        if (!Array.isArray(ch.skills)) ch.skills = [];
-        const apMax = ch.apMax || 2;
-        const ap = ch.ap ?? apMax;
+      const p1Sel = document.getElementById('p1-select');
+      p1Sel.innerHTML = db.crews.map((cr, i) => `<option value="${i}" ${i === db.firstPlayerIdx ? 'selected' : ''}>${cr.name}</option>`).join('');
+      p1Sel.onchange = () => {
+        db.firstPlayerIdx = Number(p1Sel.value) || 0;
+        db.activeCrewIdx = db.firstPlayerIdx;
+        save();
+      };
 
+      const ph = PHASES[db.phase % PHASES.length];
+      document.getElementById('alt-banner').textContent = currentCrew
+        ? `Tour d'activation : ${currentCrew.name} (1 personnage)`
+        : 'Tous les personnages ont été activés ce tour';
+      document.getElementById('phase-desc').textContent = `${ph.title} — ${ph.desc}`;
+      document.getElementById('phase-pills').innerHTML = PHASES.map((p, i) =>
+        `<span class="phase-pill ${i === db.phase ? 'current' : ''}">${i + 1}. ${p.title.split('—')[1].trim()}</span>`
+      ).join('');
+
+      const crewsGrid = document.getElementById('crews-grid');
+      crewsGrid.innerHTML = '';
+
+      db.crews.forEach((cr, cIdx) => {
+        const isP1 = cIdx === db.firstPlayerIdx;
+        const isTurn = nextAvail === cIdx;
+        const card = document.createElement('div');
+        card.className = 'card' + (isTurn ? ' turn-crew' : '');
+        card.innerHTML = `
+          <div class="row">
+            <div>
+              <strong>${cr.name}</strong>
+              ${isP1 ? '<span class="tag p1">1er joueur</span>' : ''}
+              ${isTurn ? '<span class="tag">Actif</span>' : ''}
+              <div class="item-effect">Vaisseau : ${cr.ship.name || '—'} · UA : ${cr.ua || 0}</div>
+            </div>
+            ${db.crews.length > 1 ? '<button type="button" class="danger" data-del-crew="1">✕</button>' : ''}
+          </div>
+          <div class="row" style="justify-content:flex-start; flex-wrap:wrap;">
+            <input type="text" placeholder="Nouveau personnage..." data-ch-name="1" style="flex:1; min-width:130px;" />
+            <input type="number" value="2" min="1" max="6" data-ch-ap="1" style="width:62px;" title="Actions/tour" />
+            <button type="button" class="ok" data-ch-add="1">+ Perso</button>
+          </div>
+          <div data-chars-wrap="1"></div>
+        `;
+
+        const delCrewBtn = card.querySelector('[data-del-crew="1"]');
+        if (delCrewBtn) {
+          delCrewBtn.onclick = () => {
+            db.crews.splice(cIdx, 1);
+            db.firstPlayerIdx = 0;
+            db.activeCrewIdx = 0;
+            save();
+          };
+        }
+
+        const chNameIn = card.querySelector('[data-ch-name="1"]');
+        const chApIn = card.querySelector('[data-ch-ap="1"]');
+        card.querySelector('[data-ch-add="1"]').onclick = () => {
+          const name = chNameIn.value.trim();
+          if (!name) return;
+          const apMax = Math.max(1, Math.min(6, Number(chApIn.value) || 2));
+          cr.chars.push({ id: Date.now() + Math.random(), name, ap: apMax, apMax, effort: 2, acted: false, xp: 0, sp: 0, skillsText: '', items: [], skills: [] });
+          chNameIn.value = '';
+          save();
+        };
+
+        const charsWrap = card.querySelector('[data-chars-wrap="1"]');
+        cr.chars.forEach((ch, chIdx) => {
+          if (!Array.isArray(ch.items)) ch.items = [];
+          if (!Array.isArray(ch.skills)) ch.skills = [];
+          const box = document.createElement('div');
+          box.className = 'char-box' + (ch.acted ? ' acted' : '');
+          box.innerHTML = `
+            <div class="row">
+              <strong>${ch.name}</strong>
+              <div style="display:flex; gap:5px;">
+                <button type="button" class="${ch.acted ? '' : 'ok'}" data-act="1">${ch.acted ? 'Activé ✓' : 'Activer &amp; passer'}</button>
+                <button type="button" class="danger" data-del-ch="1">✕</button>
+              </div>
+            </div>
+            <div class="row">
+              <span>Actions ${ch.ap}/${ch.apMax || 2}</span>
+              <div>
+                <button type="button" data-ap="-1">-1</button>
+                <button type="button" data-ap-r="1">Recharger</button>
+              </div>
+            </div>
+            <div class="row">
+              <span>Effort ${ch.effort}</span>
+              <div>
+                <button type="button" data-ef="-1">-</button>
+                <button type="button" data-ef="1">+</button>
+              </div>
+            </div>
+            <div class="row" style="justify-content:flex-start;">
+              <input type="text" placeholder="Arme / objet (ex: Fusil 🎯 ⚡)..." data-it-in="1" style="flex:1; min-width:0;" />
+              <button type="button" class="ok" data-it-add="1">+</button>
+            </div>
+            <div class="icon-bar" data-chips="1"></div>
+            <span class="item-effect" data-prev="1"></span>
+            <ul class="loot" data-it-list="1"></ul>
+          `;
+
+          box.querySelector('[data-act="1"]').onclick = () => {
+            ch.acted = !ch.acted;
+            if (ch.acted) {
+              const nxt = findNextCrewIdx((cIdx + 1) % db.crews.length);
+              if (nxt >= 0) db.activeCrewIdx = nxt;
+            }
+            save();
+          };
+          box.querySelector('[data-del-ch="1"]').onclick = () => { cr.chars.splice(chIdx, 1); save(); };
+          box.querySelector('[data-ap="-1"]').onclick = () => { ch.ap = Math.max(0, (ch.ap ?? 2) - 1); save(); };
+          box.querySelector('[data-ap-r="1"]').onclick = () => { ch.ap = ch.apMax || 2; save(); };
+          box.querySelector('[data-ef="-1"]').onclick = () => { ch.effort = Math.max(0, ch.effort - 1); save(); };
+          box.querySelector('[data-ef="1"]').onclick = () => { ch.effort += 1; save(); };
+
+          const itIn = box.querySelector('[data-it-in="1"]');
+          const prev = box.querySelector('[data-prev="1"]');
+          buildIconChips(box.querySelector('[data-chips="1"]'), itIn, prev);
+          itIn.oninput = () => {
+            const eff = getLinkedEffects(itIn.value);
+            prev.textContent = eff.length ? 'Effets liés : ' + eff.join(' · ') : '';
+          };
+          box.querySelector('[data-it-add="1"]').onclick = () => {
+            const val = itIn.value.trim();
+            if (!val) return;
+            ch.items.push(val);
+            itIn.value = '';
+            save();
+          };
+
+          const itUl = box.querySelector('[data-it-list="1"]');
+          ch.items.forEach((it, i) => itUl.appendChild(renderItemRow(it, () => { ch.items.splice(i, 1); save(); })));
+          charsWrap.appendChild(box);
+        });
+
+        crewsGrid.appendChild(card);
+      });
+
+      const shipsGrid = document.getElementById('ships-grid');
+      shipsGrid.innerHTML = '';
+      db.crews.forEach(cr => {
+        if (!Array.isArray(cr.ship.cargo)) cr.ship.cargo = [];
         const card = document.createElement('div');
         card.className = 'card';
         card.innerHTML = `
-          <div class="row">
-            <strong>${ch.name}</strong>
-            <button type="button" class="danger" data-del="1">✕</button>
-          </div>
-          <div class="row">
-            <span>Actions restantes (${ap}/${apMax})</span>
-            <div>
-              <button type="button" data-ap="-1">-1</button>
-              <button type="button" data-ap-reset="1">Recharger</button>
-            </div>
-          </div>
-          <div class="row">
-            <span>Effort ${ch.effort}</span>
-            <div>
-              <button type="button" data-ef="-1">-</button>
-              <button type="button" data-ef="1">+</button>
-            </div>
-          </div>
+          <h3>${cr.name} — Vaisseau</h3>
+          <div class="row"><label>Nom</label><input type="text" value="${cr.ship.name || ''}" data-s-name="1" style="width:160px;" /></div>
+          <div class="row"><label>Coque</label><input type="number" value="${cr.ship.hull ?? 6}" data-s-hull="1" style="width:80px;" /></div>
+          <div class="row"><label>UA</label><input type="number" value="${cr.ua || 0}" data-s-ua="1" style="width:80px;" /></div>
+          <textarea data-s-mods="1" placeholder="Modules &amp; améliorations...">${cr.ship.mods || ''}</textarea>
           <div class="row" style="justify-content:flex-start;">
-            <input type="text" placeholder="Compétence du tour..." data-sk-in="1" style="flex:1; min-width:0;" />
-            <button type="button" data-sk-add="1">+ Comp.</button>
+            <input type="text" placeholder="Objet en soute..." data-c-in="1" style="flex:1;" />
+            <button type="button" class="ok" data-c-add="1">+</button>
           </div>
-          <div class="icon-bar" data-sk-list="1"></div>
-          <div class="row" style="justify-content:flex-start;">
-            <input type="text" placeholder="Arme / objet (ex: Fusil 🎯 ⚡)..." data-item-in="1" style="flex:1; min-width:0;" />
-            <button type="button" class="ok" data-item-add="1">+</button>
-          </div>
-          <div class="icon-bar" data-chips="1"></div>
-          <span class="item-effect" data-preview="1"></span>
-          <ul class="loot" data-item-list="1"></ul>
+          <ul class="loot" data-c-list="1"></ul>
         `;
-
-        card.querySelector('[data-del="1"]').onclick = () => {
-          db.campaign.roster = db.campaign.roster.filter(r => r.name !== ch.name);
-          db.chars.splice(idx, 1);
+        card.querySelector('[data-s-name="1"]').onchange = e => { cr.ship.name = e.target.value; save(); };
+        card.querySelector('[data-s-hull="1"]').onchange = e => { cr.ship.hull = Number(e.target.value) || 0; save(); };
+        card.querySelector('[data-s-ua="1"]').onchange = e => { cr.ua = Number(e.target.value) || 0; save(); };
+        card.querySelector('[data-s-mods="1"]').onchange = e => { cr.ship.mods = e.target.value; save(); };
+        const cIn = card.querySelector('[data-c-in="1"]');
+        card.querySelector('[data-c-add="1"]').onclick = () => {
+          const v = cIn.value.trim();
+          if (!v) return;
+          cr.ship.cargo.push(v);
+          cIn.value = '';
           save();
         };
-        card.querySelector('[data-ap="-1"]').onclick = () => { ch.ap = Math.max(0, ap - 1); save(); };
-        card.querySelector('[data-ap-reset="1"]').onclick = () => { ch.ap = apMax; save(); };
-        card.querySelector('[data-ef="-1"]').onclick = () => { ch.effort = Math.max(0, ch.effort - 1); save(); };
-        card.querySelector('[data-ef="1"]').onclick = () => { ch.effort += 1; save(); };
-
-        const skIn = card.querySelector('[data-sk-in="1"]');
-        card.querySelector('[data-sk-add="1"]').onclick = () => {
-          const val = skIn.value.trim();
-          if (!val) return;
-          ch.skills.push({ name: val, used: false });
-          skIn.value = '';
-          save();
-        };
-
-        const skBar = card.querySelector('[data-sk-list="1"]');
-        ch.skills.forEach((sk, sIdx) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'icon-chip';
-          b.style.opacity = sk.used ? '0.45' : '1';
-          b.style.textDecoration = sk.used ? 'line-through' : 'none';
-          b.textContent = sk.name;
-          b.onclick = () => { sk.used = !sk.used; save(); };
-          b.oncontextmenu = (e) => { e.preventDefault(); ch.skills.splice(sIdx, 1); save(); };
-          skBar.appendChild(b);
-        });
-
-        const itemInput = card.querySelector('[data-item-in="1"]');
-        const previewEl = card.querySelector('[data-preview="1"]');
-        buildIconChips(card.querySelector('[data-chips="1"]'), itemInput, previewEl);
-        itemInput.oninput = () => {
-          const eff = getLinkedEffects(itemInput.value);
-          previewEl.textContent = eff.length ? 'Effets liés : ' + eff.join(' · ') : '';
-        };
-        card.querySelector('[data-item-add="1"]').onclick = () => {
-          const val = itemInput.value.trim();
-          if (!val) return;
-          ch.items.push(val);
-          itemInput.value = '';
-          save();
-        };
-
-        const itemUl = card.querySelector('[data-item-list="1"]');
-        ch.items.forEach((it, i) => {
-          itemUl.appendChild(renderItemRow(it, () => { ch.items.splice(i, 1); save(); }));
-        });
-        list.appendChild(card);
-      });
-
-      const cargoInput = document.getElementById('cargo-input');
-      const cargoPreview = document.getElementById('cargo-preview');
-      buildIconChips(document.querySelector('.icon-bar[data-target="cargo-input"]'), cargoInput, cargoPreview);
-      cargoInput.oninput = () => {
-        const eff = getLinkedEffects(cargoInput.value);
-        cargoPreview.textContent = eff.length ? 'Effets liés : ' + eff.join(' · ') : '';
-      };
-
-      const cargoUl = document.getElementById('cargo-list');
-      cargoUl.innerHTML = '';
-      c.ship.cargo.forEach((it, i) => {
-        cargoUl.appendChild(renderItemRow(it, () => { c.ship.cargo.splice(i, 1); save(); }));
+        const cUl = card.querySelector('[data-c-list="1"]');
+        cr.ship.cargo.forEach((it, i) => cUl.appendChild(renderItemRow(it, () => { cr.ship.cargo.splice(i, 1); save(); })));
+        shipsGrid.appendChild(card);
       });
 
       const tbody = document.getElementById('xp-body');
       tbody.innerHTML = '';
-      c.roster.forEach(r => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${r.name}</td><td><input type="number" value="${r.xp}" style="width:60px;"></td><td><input type="number" value="${r.sp}" style="width:60px;"></td><td><input type="text" value="${r.skills || ''}" style="width:100%;"></td>`;
-        const [xpIn, spIn, skIn] = tr.querySelectorAll('input');
-        xpIn.onchange = () => { r.xp = Number(xpIn.value) || 0; save(); };
-        spIn.onchange = () => { r.sp = Number(spIn.value) || 0; save(); };
-        skIn.onchange = () => { r.skills = skIn.value; save(); };
-        tbody.appendChild(tr);
+      db.crews.forEach(cr => {
+        cr.chars.forEach(ch => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${cr.name}</td><td><strong>${ch.name}</strong></td><td><input type="number" value="${ch.xp || 0}" style="width:60px;"></td><td><input type="number" value="${ch.sp || 0}" style="width:60px;"></td><td><input type="text" value="${ch.skillsText || ''}" style="width:100%;"></td>`;
+          const [xpIn, spIn, skIn] = tr.querySelectorAll('input');
+          xpIn.onchange = () => { ch.xp = Number(xpIn.value) || 0; save(); };
+          spIn.onchange = () => { ch.sp = Number(spIn.value) || 0; save(); };
+          skIn.onchange = () => { ch.skillsText = skIn.value; save(); };
+          tbody.appendChild(tr);
+        });
       });
 
       const hist = document.getElementById('history-list');
-      hist.innerHTML = c.history.length
-        ? c.history.map(h => `<li>Mission #${h.mission} (${h.date}) : ${h.uaGain >= 0 ? '+' : ''}${h.uaGain} UA${h.note ? ' — ' + h.note : ''}</li>`).join('')
+      const history = db.history || [];
+      hist.innerHTML = history.length
+        ? history.map(h => `<li>Mission #${h.mission} (${h.date}) : ${h.uaGain >= 0 ? '+' : ''}${h.uaGain} UA/équipage${h.note ? ' — ' + h.note : ''}</li>`).join('')
         : '<li>Aucune mission clôturée.</li>';
 
       renderIcons();
@@ -460,44 +556,39 @@
     });
 
     document.getElementById('icon-filter').addEventListener('input', renderIcons);
+    document.getElementById('btn-pass-alt').addEventListener('click', () => {
+      const nxt = findNextCrewIdx((db.activeCrewIdx + 1) % db.crews.length);
+      if (nxt >= 0) db.activeCrewIdx = nxt;
+      save();
+    });
     document.getElementById('btn-next-phase').addEventListener('click', () => {
-      if (db.phase < PHASES.length - 1) {
-        db.phase += 1;
-        save();
-      } else {
-        db.turn += 1;
-        db.phase = 0;
-        db.chars.forEach(ch => {
-          ch.ap = ch.apMax || 2;
-          if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
-        });
-        save();
-      }
+      if (db.phase < PHASES.length - 1) { db.phase += 1; save(); }
+      else startNewTurn(true);
     });
-
-    document.getElementById('btn-turn').addEventListener('click', () => {
-      db.turn += 1;
-      db.phase = 0;
-      db.chars.forEach(ch => {
-        ch.ap = ch.apMax || 2;
-        if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
-      });
-      save();
-    });
-
+    document.getElementById('btn-turn').addEventListener('click', () => startNewTurn(true));
     document.getElementById('btn-reset').addEventListener('click', () => {
-      db.turn = 1;
-      db.phase = 0;
-      db.chars.forEach(ch => {
-        ch.ap = ch.apMax || 2;
-        if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
-      });
+      db.turn = 1; db.phase = 0; db.activeCrewIdx = db.firstPlayerIdx;
+      db.crews.forEach(cr => cr.chars.forEach(ch => { ch.acted = false; ch.ap = ch.apMax || 2; }));
       save();
     });
+
+    document.getElementById('btn-add-crew').addEventListener('click', () => {
+      const name = document.getElementById('crew-name').value.trim();
+      const shipName = document.getElementById('crew-ship').value.trim();
+      if (!name) return;
+      db.crews.push({ id: Date.now(), name, ua: 0, ship: { name: shipName, hull: 6, mods: '', cargo: [] }, chars: [] });
+      document.getElementById('crew-name').value = '';
+      document.getElementById('crew-ship').value = '';
+      save();
+    });
+
+    document.getElementById('cmp-mission').onchange = e => { db.mission = Math.max(1, Number(e.target.value) || 1); save(); };
+    document.getElementById('cmp-rotate').onchange = e => { db.rotateFirstPlayer = e.target.value; save(); };
+    document.getElementById('notes-area').onchange = e => { db.notes = e.target.value; save(); };
 
     const endModal = document.getElementById('end-modal');
     document.getElementById('btn-end').addEventListener('click', () => {
-      document.getElementById('end-title').textContent = `Fin de mission #${db.campaign.mission}`;
+      document.getElementById('end-title').textContent = `Fin de mission #${db.mission}`;
       document.getElementById('end-ua').value = 0;
       document.getElementById('end-xp').value = 1;
       document.getElementById('end-note').value = '';
@@ -509,47 +600,20 @@
       const xpGain = Number(document.getElementById('end-xp').value) || 0;
       const note = document.getElementById('end-note').value.trim();
       const reset = document.getElementById('end-reset').checked;
-      syncRoster();
-      db.campaign.ua += uaGain;
-      db.campaign.roster.forEach(r => r.xp += xpGain);
-      db.campaign.history.unshift({ mission: db.campaign.mission, date: new Date().toLocaleDateString('fr-FR'), uaGain, note });
-      db.campaign.mission += 1;
+      db.crews.forEach(cr => {
+        cr.ua = (Number(cr.ua) || 0) + uaGain;
+        cr.chars.forEach(ch => { ch.xp = (Number(ch.xp) || 0) + xpGain; });
+      });
+      if (!Array.isArray(db.history)) db.history = [];
+      db.history.unshift({ mission: db.mission, date: new Date().toLocaleDateString('fr-FR'), uaGain, note });
+      db.mission += 1;
       if (reset) {
-        db.turn = 1;
-        db.phase = 0;
-        db.chars.forEach(ch => {
-          ch.ap = ch.apMax || 2;
-          if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
-        });
+        db.turn = 1; db.phase = 0; db.firstPlayerIdx = 0; db.activeCrewIdx = 0;
+        db.crews.forEach(cr => cr.chars.forEach(ch => { ch.acted = false; ch.ap = ch.apMax || 2; }));
       }
       endModal.classList.remove('open');
       save();
     });
-
-    document.getElementById('btn-add-char').addEventListener('click', () => {
-      const name = document.getElementById('char-name').value.trim();
-      const apMax = Math.max(1, Math.min(6, Number(document.getElementById('char-ap').value) || 2));
-      if (!name) return;
-      db.chars.push({ id: Date.now(), name, ap: apMax, apMax, effort: 2, items: [], skills: [] });
-      document.getElementById('char-name').value = '';
-      save();
-    });
-
-    document.getElementById('btn-add-cargo').addEventListener('click', () => {
-      const el = document.getElementById('cargo-input');
-      const val = el.value.trim();
-      if (!val) return;
-      db.campaign.ship.cargo.push(val);
-      el.value = '';
-      save();
-    });
-
-    document.getElementById('cmp-mission').onchange = e => { db.campaign.mission = Math.max(1, Number(e.target.value) || 1); save(); };
-    document.getElementById('cmp-ua').onchange = e => { db.campaign.ua = Number(e.target.value) || 0; save(); };
-    document.getElementById('ship-name').onchange = e => { db.campaign.ship.name = e.target.value; save(); };
-    document.getElementById('ship-hull').onchange = e => { db.campaign.ship.hull = Number(e.target.value) || 0; save(); };
-    document.getElementById('ship-mods').onchange = e => { db.campaign.ship.mods = e.target.value; save(); };
-    document.getElementById('notes-area').onchange = e => { db.notes = e.target.value; save(); };
 
     const ioModal = document.getElementById('io-modal');
     document.getElementById('btn-io').addEventListener('click', () => {
@@ -566,3 +630,4 @@
   </script>
 </body>
 </html>
+  
