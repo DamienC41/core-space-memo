@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Core Space" />
+  <title>Core Space — Fiche Mémo &amp; Campagne</title>
+  <style>
+    :root { --bg:#0b1018; --panel:#131b29; --panel-2:#192436; --text:#e6edf7; --muted:#9fb0c7; --accent:#38bdf8; --ok:#22c55e; --danger:#ef4444; --border:rgba(255,255,255,.14); }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+    header { position:sticky; top:0; z-index:10; background:rgba(11,16,24,.95); border-bottom:1px solid var(--border); padding:10px 12px; display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; }
+    .top-actions, .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+    nav.tabs { padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--border); overflow-x:auto; }
+    button { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font-size:.86rem; cursor:pointer; }
+    button.active { border-color:var(--accent); background:rgba(56,189,248,.22); font-weight:600; }
+    button.ok { border-color:rgba(34,197,94,.55); background:rgba(34,197,94,.2); }
+    button.danger { border-color:rgba(239,68,68,.5); background:rgba(239,68,68,.18); color:#fca5a5; }
+    main { max-width:1040px; margin:0 auto; padding:12px; }
+    .panel { display:none; }
+    .panel.active { display:block; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+    input, textarea { background:rgba(0,0,0,.35); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:.9rem; }
+    textarea { width:100%; min-height:80px; }
+    .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:14px; z-index:40; }
+    .modal-bg.open { display:flex; }
+    .modal { width:100%; max-width:600px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; max-height:88vh; overflow:auto; }
+    .err { display:none; background:#7f1d1d; color:#fecaca; padding:8px 12px; font-size:.85rem; }
+    table { width:100%; border-collapse:collapse; font-size:.88rem; }
+    th, td { border-bottom:1px solid var(--border); padding:6px 4px; text-align:left; }
+  </style>
+</head>
+<body>
+  <div id="err-box" class="err"></div>
+  <header>
+    <div>
+      <strong>Core Space</strong>
+      <span id="hud" style="margin-left:8px; color:var(--muted);">Tour 1 · Mission 1 · UA 0</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-turn" type="button">Tour suivant</button>
+      <button id="btn-end" type="button" class="ok">Valider fin de mission</button>
+      <button id="btn-reset" type="button" class="danger">Nouvelle mission</button>
+      <button id="btn-io" type="button">Export / Import</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" class="tab-btn active" data-tab="chars">Personnages</button>
+    <button type="button" class="tab-btn" data-tab="campaign">Campagne &amp; Vaisseau</button>
+    <button type="button" class="tab-btn" data-tab="notes">Notes</button>
+  </nav>
+
+  <main>
+    <section id="panel-chars" class="panel active">
+      <div class="card">
+        <div class="row" style="justify-content:flex-start;">
+          <input id="char-name" type="text" placeholder="Nom du personnage..." />
+          <input id="char-hp" type="number" value="6" min="1" style="width:72px;" />
+          <button id="btn-add-char" type="button" class="ok">+ Ajouter</button>
+        </div>
+      </div>
+      <div id="chars-list" class="grid"></div>
+    </section>
+
+    <section id="panel-campaign" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h3>Économie</h3>
+          <div class="row"><label>Mission</label><input id="cmp-mission" type="number" min="1" style="width:80px;" /></div>
+          <div class="row"><label>UA / Crédits</label><input id="cmp-ua" type="number" min="0" style="width:80px;" /></div>
+        </div>
+        <div class="card">
+          <h3>Vaisseau</h3>
+          <div class="row"><label>Nom</label><input id="ship-name" type="text" style="width:160px;" /></div>
+          <div class="row"><label>Coque</label><input id="ship-hull" type="number" style="width:80px;" /></div>
+          <textarea id="ship-mods" placeholder="Modules, améliorations, soute..."></textarea>
+        </div>
+      </div>
+      <div class="card">
+        <h3>XP &amp; Points de compétence</h3>
+        <table>
+          <thead><tr><th>Personnage</th><th>XP</th><th>PC</th><th>Compétences</th></tr></thead>
+          <tbody id="xp-body"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Historique</h3>
+        <ul id="history-list" style="padding-left:18px; margin:0;"></ul>
+      </div>
+    </section>
+
+    <section id="panel-notes" class="panel">
+      <div class="card">
+        <h3>Notes de campagne</h3>
+        <textarea id="notes-area"></textarea>
+      </div>
+    </section>
+  </main>
+
+  <div id="end-modal" class="modal-bg">
+    <div class="modal">
+      <h3 id="end-title" style="margin-top:0;">Fin de mission</h3>
+      <div class="row"><label>UA gagnés</label><input id="end-ua" type="number" value="0" style="width:90px;" /></div>
+      <div class="row"><label>XP par perso</label><input id="end-xp" type="number" value="1" style="width:90px;" /></div>
+      <textarea id="end-note" placeholder="Butin, blessure, résumé..."></textarea>
+      <label class="row" style="justify-content:flex-start;"><input id="end-reset" type="checkbox" checked /> Réinitialiser tour &amp; santé</label>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="end-cancel" type="button">Annuler</button>
+        <button id="end-save" type="button" class="ok">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="io-modal" class="modal-bg">
+    <div class="modal">
+      <h3 style="margin-top:0;">Export / Import JSON</h3>
+      <textarea id="io-text" style="min-height:200px;"></textarea>
+      <div class="row" style="justify-content:flex-start;">
+        <button id="io-import" type="button" class="ok">Importer</button>
+        <button id="io-close" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', function (e) {
+      const b = document.getElementById('err-box');
+      b.style.display = 'block';
+      b.textContent = 'Erreur JS : ' + e.message;
+    });
+
+    const KEY = 'core_space_memo_v3';
+    const initial = {
+      turn: 1,
+      notes: '',
+      chars: [{ id: 1, name: 'Capitaine', hp: 6, hpMax: 6, effort: 2 }],
+      campaign: { mission: 1, ua: 0, ship: { name: '', hull: 6, mods: '' }, roster: [], history: [] }
+    };
+
+    let db = JSON.parse(JSON.stringify(initial));
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        db = Object.assign(JSON.parse(JSON.stringify(initial)), parsed);
+        db.campaign = Object.assign(JSON.parse(JSON.stringify(initial.campaign)), parsed.campaign || {});
+        db.campaign.ship = Object.assign(JSON.parse(JSON.stringify(initial.campaign.ship)), (parsed.campaign && parsed.campaign.ship) || {});
+      }
+    } catch (_) {}
+
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) {}
+      render();
+    }
+
+    function syncRoster() {
+      if (!Array.isArray(db.campaign.roster)) db.campaign.roster = [];
+      db.chars.forEach(c => {
+        if (!db.campaign.roster.some(r => r.name === c.name)) {
+          db.campaign.roster.push({ name: c.name, xp: 0, sp: 0, skills: '' });
+        }
+      });
+    }
+
+    function render() {
+      syncRoster();
+      const c = db.campaign;
+      document.getElementById('hud').textContent = `Tour ${db.turn} · Mission ${c.mission} · UA ${c.ua}`;
+      document.getElementById('cmp-mission').value = c.mission;
+      document.getElementById('cmp-ua').value = c.ua;
+      document.getElementById('ship-name').value = c.ship.name || '';
+      document.getElementById('ship-hull').value = c.ship.hull ?? 6;
+      document.getElementById('ship-mods').value = c.ship.mods || '';
+      document.getElementById('notes-area').value = db.notes || '';
+
+      const list = document.getElementById('chars-list');
+      list.innerHTML = '';
+      db.chars.forEach(ch => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <strong>${ch.name}</strong>
+          <div class="row"><span>PV ${ch.hp}/${ch.hpMax}</span><div><button type="button" data-hp="-1">-</button> <button type="button" data-hp="1">+</button></div></div>
+          <div class="row"><span>Effort ${ch.effort}</span><div><button type="button" data-ef="-1">-</button> <button type="button" data-ef="1">+</button></div></div>
+        `;
+        card.querySelector('[data-hp="-1"]').onclick = () => { ch.hp = Math.max(0, ch.hp - 1); save(); };
+        card.querySelector('[data-hp="1"]').onclick = () => { ch.hp = Math.min(ch.hpMax, ch.hp + 1); save(); };
+        card.querySelector('[data-ef="-1"]').onclick = () => { ch.effort = Math.max(0, ch.effort - 1); save(); };
+        card.querySelector('[data-ef="1"]').onclick = () => { ch.effort += 1; save(); };
+        list.appendChild(card);
+      });
+
+      const tbody = document.getElementById('xp-body');
+      tbody.innerHTML = '';
+      c.roster.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.name}</td><td><input type="number" value="${r.xp}" style="width:60px;"></td><td><input type="number" value="${r.sp}" style="width:60px;"></td><td><input type="text" value="${r.skills || ''}" style="width:100%;"></td>`;
+        const [xpIn, spIn, skIn] = tr.querySelectorAll('input');
+        xpIn.onchange = () => { r.xp = Number(xpIn.value) || 0; save(); };
+        spIn.onchange = () => { r.sp = Number(spIn.value) || 0; save(); };
+        skIn.onchange = () => { r.skills = skIn.value; save(); };
+        tbody.appendChild(tr);
+      });
+
+      const hist = document.getElementById('history-list');
+      hist.innerHTML = c.history.length
+        ? c.history.map(h => `<li>Mission #${h.mission} (${h.date}) : ${h.uaGain >= 0 ? '+' : ''}${h.uaGain} UA${h.note ? ' — ' + h.note : ''}</li>`).join('')
+        : '<li>Aucune mission clôturée.</li>';
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-turn').addEventListener('click', () => { db.turn += 1; save(); });
+    document.getElementById('btn-reset').addEventListener('click', () => { db.turn = 1; db.chars.forEach(ch => ch.hp = ch.hpMax); save(); });
+
+    const endModal = document.getElementById('end-modal');
+    document.getElementById('btn-end').addEventListener('click', () => {
+      document.getElementById('end-title').textContent = `Fin de mission #${db.campaign.mission}`;
+      document.getElementById('end-ua').value = 0;
+      document.getElementById('end-xp').value = 1;
+      document.getElementById('end-note').value = '';
+      endModal.classList.add('open');
+    });
+    document.getElementById('end-cancel').addEventListener('click', () => endModal.classList.remove('open'));
+    document.getElementById('end-save').addEventListener('click', () => {
+      const uaGain = Number(document.getElementById('end-ua').value) || 0;
+      const xpGain = Number(document.getElementById('end-xp').value) || 0;
+      const note = document.getElementById('end-note').value.trim();
+      const reset = document.getElementById('end-reset').checked;
+      syncRoster();
+      db.campaign.ua += uaGain;
+      db.campaign.roster.forEach(r => r.xp += xpGain);
+      db.campaign.history.unshift({ mission: db.campaign.mission, date: new Date().toLocaleDateString('fr-FR'), uaGain, note });
+      db.campaign.mission += 1;
+      if (reset) { db.turn = 1; db.chars.forEach(ch => ch.hp = ch.hpMax); }
+      endModal.classList.remove('open');
+      save();
+    });
+
+    document.getElementById('btn-add-char').addEventListener('click', () => {
+      const name = document.getElementById('char-name').value.trim();
+      const hpMax = Math.max(1, Number(document.getElementById('char-hp').value) || 6);
+      if (!name) return;
+      db.chars.push({ id: Date.now(), name, hp: hpMax, hpMax, effort: 2 });
+      document.getElementById('char-name').value = '';
+      save();
+    });
+
+    document.getElementById('cmp-mission').onchange = e => { db.campaign.mission = Math.max(1, Number(e.target.value) || 1); save(); };
+    document.getElementById('cmp-ua').onchange = e => { db.campaign.ua = Number(e.target.value) || 0; save(); };
+    document.getElementById('ship-name').onchange = e => { db.campaign.ship.name = e.target.value; save(); };
+    document.getElementById('ship-hull').onchange = e => { db.campaign.ship.hull = Number(e.target.value) || 0; save(); };
+    document.getElementById('ship-mods').onchange = e => { db.campaign.ship.mods = e.target.value; save(); };
+    document.getElementById('notes-area').onchange = e => { db.notes = e.target.value; save(); };
+
+    const ioModal = document.getElementById('io-modal');
+    document.getElementById('btn-io').addEventListener('click', () => {
+      document.getElementById('io-text').value = JSON.stringify(db, null, 2);
+      ioModal.classList.add('open');
+    });
+    document.getElementById('io-close').addEventListener('click', () => ioModal.classList.remove('open'));
+    document.getElementById('io-import').addEventListener('click', () => {
+      try { db = JSON.parse(document.getElementById('io-text').value); ioModal.classList.remove('open'); save(); }
+      catch (_) { alert('JSON invalide'); }
+    });
+
+    render();
+  </script>
+</body>
+</html>
