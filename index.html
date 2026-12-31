@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Core Space" />
+  <title>Core Space — Fiche Mémo Interactive</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            hull: {
+              950: '#0a0f18',
+              900: '#101724',
+              800: '#172133',
+              700: '#223047',
+              600: '#314463',
+            },
+            action: '#38bdf8',
+            effort: '#f59e0b',
+            free: '#10b981',
+            danger: '#f43f5e',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0a0f18;
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tap-btn { transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease; }
+    .tap-btn:active { transform: scale(0.97); }
+    input, select, textarea {
+      background-color: #0a0f18;
+      border-color: #223047;
+      color: #f8fafc;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30">
+
+  <!-- En-tête principal & gestion d'équipage -->
+  <header class="sticky top-0 z-30 bg-hull-900/95 backdrop-blur border-b border-hull-700 shadow-lg">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 pt-3 pb-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-sky-400 font-extrabold text-sm">
+            CS
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100 leading-tight">
+              Core Space <span class="text-sky-400 font-medium">— Fiche Mémo</span>
+            </h1>
+            <p id="save-indicator" class="text-[11px] text-emerald-400 flex items-center gap-1">
+              <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              Sauvegarde locale active
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button onclick="openDictionaryModal()" class="tap-btn px-2.5 py-2 rounded-lg text-xs font-medium bg-hull-800 hover:bg-hull-700 border border-hull-600 text-slate-200 flex items-center gap-1.5">
+            <span>📖</span><span class="hidden sm:inline">Dictionnaire d'icônes</span><span class="sm:hidden">Icônes</span>
+          </button>
+          <button onclick="confirmNewMission()" class="tap-btn px-2.5 py-2 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 flex items-center gap-1.5">
+            <span>🔄</span><span class="hidden sm:inline">Nouvelle mission</span><span class="sm:hidden">Reset</span>
+          </button>
+          <button onclick="openExportImportModal()" class="tap-btn px-2.5 py-2 rounded-lg text-xs font-medium bg-hull-800 hover:bg-hull-700 border border-hull-600 text-slate-200 flex items-center gap-1.5">
+            <span>💾</span><span class="hidden sm:inline">Export / Import</span><span class="sm:hidden">JSON</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barre d'onglets personnages -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="character-tabs"></div>
+    </div>
+  </header>
+
+  <!-- Contenu principal -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-5">
+    <div id="app-content"></div>
+  </main>
+
+  <!-- Pied de page discret -->
+  <footer class="border-t border-hull-800 py-3 px-4 text-center text-xs text-slate-500">
+    Application locale hors ligne — Toutes vos données sont enregistrées dans votre navigateur (<code class="text-slate-400">localStorage</code>).
+  </footer>
+
+  <!-- Modale : Dictionnaire complet des icônes -->
+  <div id="modal-dictionary" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-hull-900 border border-hull-600 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-hull-700 bg-hull-800/70">
+        <h2 class="text-base font-bold text-slate-100">📖 Dictionnaire des icônes</h2>
+        <button onclick="closeModal('modal-dictionary')" class="tap-btn w-8 h-8 rounded-lg bg-hull-700 hover:bg-hull-600 text-slate-200 flex items-center justify-center">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1 space-y-4">
+        <p class="text-xs text-slate-400">
+          Ce dictionnaire alimente automatiquement le <strong class="text-sky-300">Décodeur d'icônes</strong> de chaque personnage selon les équipements qu'il porte. Vous pouvez modifier ou ajouter vos propres icônes pour coller exactement à votre boîte.
+        </p>
+        <div id="dictionary-list" class="space-y-2"></div>
+
+        <div class="border-t border-hull-700 pt-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-2">Ajouter une icône personnalisée</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input id="dict-new-symbol" type="text" placeholder="Symbole (ex. 💥)" class="sm:col-span-2 px-3 py-2 rounded-lg border text-sm text-center" />
+            <input id="dict-new-label" type="text" placeholder="Nom (ex. Explosion)" class="sm:col-span-4 px-3 py-2 rounded-lg border text-sm" />
+            <input id="dict-new-desc" type="text" placeholder="Explication courte de l'effet" class="sm:col-span-6 px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <button onclick="addCustomIcon()" class="tap-btn mt-2 w-full sm:w-auto px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-hull-950 font-semibold text-sm">
+            + Ajouter au dictionnaire
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale : Export / Import JSON -->
+  <div id="modal-export" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-hull-900 border border-hull-600 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-hull-700 bg-hull-800/70">
+        <h2 class="text-base font-bold text-slate-100">💾 Export / Import de campagne</h2>
+        <button onclick="closeModal('modal-export')" class="tap-btn w-8 h-8 rounded-lg bg-hull-700 hover:bg-hull-600 text-slate-200 flex items-center justify-center">✕</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-200 mb-1">Sauvegarder (Export JSON)</h3>
+          <p class="text-xs text-slate-400 mb-2">Téléchargez un fichier de sauvegarde de tout votre équipage et de votre dictionnaire d'icônes.</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportDataFile()" class="tap-btn px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-hull-950 font-semibold text-sm">
+              ⬇ Télécharger .json
+            </button>
+            <button onclick="copyExportJSON()" class="tap-btn px-4 py-2 rounded-lg bg-hull-800 hover:bg-hull-700 border border-hull-600 text-slate-200 font-medium text-sm">
+              📋 Copier le JSON
+            </button>
+          </div>
+        </div>
+        <div class="border-t border-hull-700 pt-4">
+          <h3 class="text-sm font-semibold text-slate-200 mb-1">Restaurer (Import JSON)</h3>
+          <p class="text-xs text-slate-400 mb-2">Chargez un fichier <code class="text-slate-300">.json</code> ou collez son contenu ci-dessous.</p>
+          <input id="import-file-input" type="file" accept=".json,application/json" onchange="handleImportFile(event)" class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-hull-700 file:text-slate-100 hover:file:bg-hull-600 mb-2" />
+          <textarea id="import-textarea" rows="4" placeholder="Collez votre JSON ici..." class="w-full px-3 py-2 rounded-lg border text-xs font-mono"></textarea>
+          <button onclick="importFromTextarea()" class="tap-btn mt-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-hull-950 font-semibold text-sm">
+            ⬆ Importer ce JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-hull-800 border border-sky-400/50 text-slate-100 text-sm font-medium shadow-xl"></div>
+
+  <!-- Modale de confirmation réutilisable -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-hull-900 border border-hull-600 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-100">Confirmation</h3>
+      <p id="confirm-message" class="text-sm text-slate-300"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('modal-confirm')" class="tap-btn px-4 py-2 rounded-lg bg-hull-800 hover:bg-hull-700 border border-hull-600 text-slate-200 text-sm font-medium">Annuler</button>
+        <button id="confirm-action-btn" class="tap-btn px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-sm font-semibold">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'core_space_fiche_memo_v1';
+
+    const DEFAULT_ICONS = [
+      { id: 'range_short', symbol: '◎', label: 'Courte portée', desc: 'Efficace à courte distance (voir la réglette de portée).' },
+      { id: 'range_long', symbol: '⌖', label: 'Longue portée', desc: 'Permet d\'engager des cibles éloignées sans malus immédiat.' },
+      { id: 'pierce', symbol: '⛨', label: 'Perforant', desc: 'Ignore une partie ou la totalité de l\'armure de la cible.' },
+      { id: 'heavy', symbol: '⚖', label: 'Lourd', desc: 'Peut limiter le mouvement ou demander un effort / deux mains.' },
+      { id: 'ammo', symbol: '▮', label: 'Munitions', desc: 'Nécessite un jeton ou une recharge en cours de mission.' },
+      { id: 'blast', symbol: '✹', label: 'Souffle / Zone', desc: 'Touche plusieurs cibles ou cases autour du point d\'impact.' },
+      { id: 'tech', symbol: '⚙', label: 'Tech / Console', desc: 'Facilite la fouille, le piratage ou l\'interaction avec les systèmes.' },
+      { id: 'heal', symbol: '✚', label: 'Soin', desc: 'Permet de récupérer de la santé ou de relever un allié.' },
+      { id: 'effort_icon', symbol: '⚡', label: 'Effort', desc: 'Demande ou modifie la dépense d\'Effort pour s\'activer.' },
+      { id: 'ua', symbol: '¢', label: 'Valeur UA', desc: 'Valeur en Unités d\'Argent (pour la revente ou le tri ≤ 29 UA).' }
+    ];
+
+    const STATUS_OPTIONS = [
+      { value: 'Sain', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+      { value: 'Blessé', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+      { value: 'À terre', color: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+      { value: 'Engagé au CàC', color: 'bg-orange-500/20 text-orange-300 border-orange-500/50' }
+    ];
+
+    const DEFAULT_DISPUTES = [
+      { id: 'disp_cover', topic: 'Couvert', rule: 'Une figurine partiellement masquée par un décor ou un mur bénéficie d\'un couvert contre les tirs. Vérifiez l\'angle depuis le socle du tireur.' },
+      { id: 'disp_engaged', topic: 'Engagement / Contact ennemi', rule: 'Au corps-à-corps, impossible de fouiller ou de tirer librement à distance sans se désengager (selon les règles de désengagement).' },
+      { id: 'disp_search', topic: 'Fouille & Conteneurs', rule: 'Nécessite d\'être adjacent à une caisse ou une console non verrouillée. Piochez les jetons face cachée (en ayant écarté les ≥ 30 UA si la mission l\'exige).' },
+      { id: 'disp_doors', topic: 'Portes & Lignes de vue', rule: 'Les portes fermées bloquent les lignes de vue et les déplacements. Une porte large (double case) se gère comme une ouverture unique.' }
+    ];
+
+    let state = {
+      characters: [],
+      activeId: null,
+      mode: 'play',
+      iconDictionary: [...DEFAULT_ICONS],
+      disputes: [...DEFAULT_DISPUTES],
+      ui: { actionsOpen: true, tacticsOpen: true, disputesOpen: true }
+    };
+
+    function uid() {
+      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const el = document.getElementById('save-indicator');
+        if (el) {
+          el.innerHTML = '<span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Sauvegardé';
+        }
+      } catch (e) {
+        showToast('Erreur de sauvegarde locale : mémoire pleine ?');
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.characters = Array.isArray(parsed.characters) ? parsed.characters : [];
+          state.activeId = parsed.activeId || (state.characters[0]?.id ?? null);
+          state.iconDictionary = Array.isArray(parsed.iconDictionary) && parsed.iconDictionary.length
+            ? parsed.iconDictionary
+            : [...DEFAULT_ICONS];
+          state.disputes = Array.isArray(parsed.disputes) && parsed.disputes.length
+            ? parsed.disputes
+            : [...DEFAULT_DISPUTES];
+          state.ui = Object.assign({ actionsOpen: true, tacticsOpen: true, disputesOpen: true }, parsed.ui || {});
+        }
+      } catch (e) {
+        console.warn('Chargement localStorage impossible, démarrage vierge.');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function showConfirm(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const btn = document.getElementById('confirm-action-btn');
+      btn.onclick = () => {
+        closeModal('modal-confirm');
+        onConfirm();
+      };
+      openModal('modal-confirm');
+    }
+
+    function getActiveChar() {
+      return state.characters.find(c => c.id === state.activeId) || null;
+    }
+
+    function openExportImportModal() {
+      const ta = document.getElementById('import-textarea');
+      if (ta) ta.value = '';
+      openModal('modal-export');
+    }
+
+    function getExportPayload() {
+      return JSON.stringify({
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        activeId: state.activeId,
+        characters: state.characters,
+        iconDictionary: state.iconDictionary,
+        disputes: state.disputes
+      }, null, 2);
+    }
+
+    function exportDataFile() {
+      try {
+        const json = getExportPayload();
+        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `core-space-campagne-${dateTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Fichier JSON téléchargé.');
+      } catch (e) {
+        showToast('Téléchargement bloqué : utilisez « Copier le JSON ».');
+      }
+    }
+
+    async function copyExportJSON() {
+      const json = getExportPayload();
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(json);
+          showToast('JSON copié dans le presse-papiers.');
+          return;
+        }
+      } catch (e) {}
+
+      const ta = document.getElementById('import-textarea');
+      if (ta) {
+        ta.value = json;
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('JSON copié.');
+        } catch (e) {
+          showToast('JSON affiché dans le champ : copiez-le manuellement.');
+        }
+      }
+    }
+
+    function createEmptyCharacter(name = 'Nouveau membre') {
+      return {
+        id: uid(),
+        name,
+        role: '',
+        status: 'Sain',
+        notes: '',
+        stats: { move: 4, combat: 3, ranged: 3, tech: 2, health: 6, maxHealth: 6, maxEffort: 2 },
+        turn: { action1: false, action2: false, freeAction: false, effortUsed: 0 },
+        items: [],
+        skills: []
+      };
+    }
+
+    function addCharacter() {
+      const c = createEmptyCharacter('Perso ' + (state.characters.length + 1));
+      state.characters.push(c);
+      state.activeId = c.id;
+      state.mode = 'edit';
+      saveState();
+      render();
+      showToast('Personnage ajouté — complétez sa fiche.');
+    }
+
+    function duplicateActiveCharacter() {
+      const src = getActiveChar();
+      if (!src) return;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = uid();
+      copy.name = src.name + ' (copie)';
+      state.characters.push(copy);
+      state.activeId = copy.id;
+      saveState();
+      render();
+      showToast('Fiche dupliquée.');
+    }
+
+    function deleteActiveCharacter() {
+      const src = getActiveChar();
+      if (!src) return;
+      showConfirm(
+        'Supprimer ce personnage ?',
+        `La fiche de « ${src.name} » sera définitivement retirée de cet appareil.`,
+        () => {
+          state.characters = state.characters.filter(c => c.id !== src.id);
+          state.activeId = state.characters[0]?.id ?? null;
+          saveState();
+          render();
+          showToast('Personnage supprimé.');
+        }
+      );
+    }
+
+    function loadExampleCharacter() {
+      const ex = {
+        id: uid(),
+        name: 'Vance (Exemple)',
+        role: 'Capitaine',
+        status: 'Sain',
+        notes: 'Exemple pré-rempli modifiable ou supprimable librement.',
+        stats: { move: 4, combat: 4, ranged: 4, tech: 2, health: 7, maxHealth: 7, maxEffort: 2 },
+        turn: { action1: false, action2: false, freeAction: false, effortUsed: 0 },
+        items: [
+          { id: uid(), name: 'Carabine de bord', type: 'Tir', range: 'Moyenne', dice: '3 dés', icons: ['range_long', 'ammo'], note: 'Fiable en couloir.' },
+          { id: uid(), name: 'Lame tactique', type: 'Mêlée', range: 'Contact', dice: '3 dés', icons: ['pierce'], note: 'Ignore 1 point d\'armure.' },
+          { id: uid(), name: 'Kit de soin', type: 'Objet', range: 'Contact', dice: '-', icons: ['heal'], note: 'Usage unique en mission.' }
+        ],
+        skills: [
+          { id: uid(), name: 'Tir rapide', cost: 'Effort', trigger: 'Pendant une attaque à distance', effect: 'Ajoute un bonus ou une seconde chance de toucher.', used: false },
+          { id: uid(), name: 'Ordre clair', cost: 'Sans effort', trigger: 'Au début de son activation', effect: 'Aide un allié proche à se repositionner.', used: false }
+        ]
+      };
+      state.characters.push(ex);
+      state.activeId = ex.id;
+      state.mode = 'play';
+      saveState();
+      render();
+      showToast('Exemple chargé !');
+    }
+
+    function confirmNewMission() {
+      if (!state.characters.length) return;
+      showConfirm(
+        'Nouvelle mission ?',
+        'Cela remet à zéro les actions, l\'Effort utilisé, les compétences utilisées ce tour et les statuts/santé de tout l\'équipage, en conservant leurs fiches, armes et compétences.',
+        () => {
+          state.characters.forEach(c => {
+            c.status = 'Sain';
+            c.stats.health = c.stats.maxHealth;
+            c.turn = { action1: false, action2: false, freeAction: false, effortUsed: 0 };
+            c.skills.forEach(s => s.used = false);
+          });
+          saveState();
+          render();
+          showToast('Équipage prêt pour la nouvelle mission !');
+        }
+      );
+    }
+
+    function selectCharacter(id) { state.activeId = id; saveState(); render(); }
+    function setMode(mode) { state.mode = mode; render(); }
+
+    function cycleStatus() {
+      const c = getActiveChar();
+      if (!c) return;
+      const idx = STATUS_OPTIONS.findIndex(s => s.value === c.status);
+      c.status = STATUS_OPTIONS[(idx + 1) % STATUS_OPTIONS.length].value;
+      saveState();
+      render();
+    }
+
+    function adjustHealth(delta) {
+      const c = getActiveChar();
+      if (!c) return;
+      const max = Math.max(0, Number(c.stats.maxHealth) || 0);
+      c.stats.health = Math.max(0, Math.min(max, (Number(c.stats.health) || 0) + delta));
+      saveState();
+      render();
+    }
+
+    function toggleTurnFlag(flag) {
+      const c = getActiveChar();
+      if (!c) return;
+      c.turn[flag] = !c.turn[flag];
+      saveState();
+      render();
+    }
+
+    function adjustEffort(delta) {
+      const c = getActiveChar();
+      if (!c) return;
+      const max = Math.max(0, Number(c.stats.maxEffort) || 0);
+      c.turn.effortUsed = Math.max(0, Math.min(max, (Number(c.turn.effortUsed) || 0) + delta));
+      saveState();
+      render();
+    }
+
+    function toggleSkillUsed(skillId) {
+      const c = getActiveChar();
+      if (!c) return;
+      const s = c.skills.find(x => x.id === skillId);
+      if (s) s.used = !s.used;
+      saveState();
+      render();
+    }
+
+    function endTurn() {
+      const c = getActiveChar();
+      if (!c) return;
+      c.turn = { action1: false, action2: false, freeAction: false, effortUsed: 0 };
+      c.skills.forEach(s => s.used = false);
+      saveState();
+      render();
+      showToast(`Tour de ${c.name} terminé — actions réinitialisées.`);
+    }
+
+    function toggleUiSection(key) {
+      state.ui[key] = !state.ui[key];
+      saveState();
+      render();
+    }
+
+    function updateCharField(field, value) {
+      const c = getActiveChar();
+      if (!c) return;
+      c[field] = value;
+      saveState();
+      renderTabs();
+    }
+
+    function updateCharStat(stat, value) {
+      const c = getActiveChar();
+      if (!c) return;
+      const num = parseInt(value, 10);
+      c.stats[stat] = isNaN(num) ? 0 : Math.max(0, num);
+      if (stat === 'maxHealth' && c.stats.health > c.stats.maxHealth) c.stats.health = c.stats.maxHealth;
+      saveState();
+    }
+
+    function addItem() {
+      const c = getActiveChar();
+      if (!c) return;
+      c.items.push({ id: uid(), name: '', type: 'Tir', range: '', dice: '', icons: [], note: '' });
+      saveState();
+      render();
+    }
+
+    function updateItem(itemId, field, value) {
+      const c = getActiveChar();
+      if (!c) return;
+      const item = c.items.find(i => i.id === itemId);
+      if (item) { item[field] = value; saveState(); }
+    }
+
+    function toggleItemIcon(itemId, iconId) {
+      const c = getActiveChar();
+      if (!c) return;
+      const item = c.items.find(i => i.id === itemId);
+      if (!item) return;
+      if (!Array.isArray(item.icons)) item.icons = [];
+      item.icons = item.icons.includes(iconId) ? item.icons.filter(x => x !== iconId) : [...item.icons, iconId];
+      saveState();
+      render();
+    }
+
+    function removeItem(itemId) {
+      const c = getActiveChar();
+      if (!c) return;
+      c.items = c.items.filter(i => i.id !== itemId);
+      saveState();
+      render();
+    }
+
+    function addSkill() {
+      const c = getActiveChar();
+      if (!c) return;
+      c.skills.push({ id: uid(), name: '', cost: 'Action', trigger: '', effect: '', used: false });
+      saveState();
+      render();
+    }
+
+    function updateSkill(skillId, field, value) {
+      const c = getActiveChar();
+      if (!c) return;
+      const skill = c.skills.find(s => s.id === skillId);
+      if (skill) { skill[field] = value; saveState(); }
+    }
+
+    function removeSkill(skillId) {
+      const c = getActiveChar();
+      if (!c) return;
+      c.skills = c.skills.filter(s => s.id !== skillId);
+      saveState();
+      render();
+    }
+
+    function openDictionaryModal() { renderDictionaryModal(); openModal('modal-dictionary'); }
+
+    function renderDictionaryModal() {
+      const list = document.getElementById('dictionary-list');
+      list.innerHTML = state.iconDictionary.map(icon => `
+        <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-hull-800 border border-hull-700">
+          <div class="w-9 h-9 shrink-0 rounded-lg bg-hull-950 border border-hull-600 flex items-center justify-center text-lg">${escapeHtml(icon.symbol)}</div>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-semibold text-slate-100">${escapeHtml(icon.label)}</div>
+            <div class="text-xs text-slate-400">${escapeHtml(icon.desc)}</div>
+          </div>
+          <button onclick="removeCustomIcon('${icon.id}')" class="tap-btn text-xs text-slate-500 hover:text-rose-400 px-2 py-1" title="Supprimer">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function addCustomIcon() {
+      const symbol = document.getElementById('dict-new-symbol').value.trim();
+      const label = document.getElementById('dict-new-label').value.trim();
+      const desc = document.getElementById('dict-new-desc').value.trim();
+      if (!symbol || !label) { showToast('Indiquez au moins un symbole et un nom.'); return; }
+      state.iconDictionary.push({ id: uid(), symbol, label, desc: desc || 'Effet personnalisé.' });
+      document.getElementById('dict-new-symbol').value = '';
+      document.getElementById('dict-new-label').value = '';
+      document.getElementById('dict-new-desc').value = '';
+      saveState();
+      renderDictionaryModal();
+      render();
+      showToast('Icône ajoutée au dictionnaire.');
+    }
+
+    function removeCustomIcon(id) {
+      state.iconDictionary = state.iconDictionary.filter(i => i.id !== id);
+      saveState();
+      renderDictionaryModal();
+      render();
+    }
+
+    function addDisputeRule() {
+      const topicEl = document.getElementById('new-dispute-topic');
+      const ruleEl = document.getElementById('new-dispute-rule');
+      const topic = (topicEl?.value || '').trim();
+      const rule = (ruleEl?.value || '').trim();
+      if (!topic || !rule) { showToast('Indiquez un sujet et un rappel court.'); return; }
+      state.disputes.push({ id: uid(), topic, rule });
+      topicEl.value = '';
+      ruleEl.value = '';
+      saveState();
+      render();
+      showToast('Rappel ajouté aux litiges fréquents.');
+    }
+
+    function removeDisputeRule(id) {
+      state.disputes = state.disputes.filter(d => d.id !== id);
+      saveState();
+      render();
+    }
+
+    function applyImportedData(raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.characters)) throw new Error('Format invalide');
+        state.characters = parsed.characters;
+        state.activeId = parsed.activeId || (state.characters[0]?.id ?? null);
+        if (Array.isArray(parsed.iconDictionary) && parsed.iconDictionary.length) state.iconDictionary = parsed.iconDictionary;
+        if (Array.isArray(parsed.disputes) && parsed.disputes.length) state.disputes = parsed.disputes;
+        saveState();
+        closeModal('modal-export');
+        render();
+        showToast('Campagne importée avec succès !');
+      } catch (e) {
+        showToast('Fichier JSON invalide.');
+      }
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => applyImportedData(e.target.result);
+      reader.readAsText(file);
+    }
+
+    function importFromTextarea() {
+      const val = document.getElementById('import-textarea').value.trim();
+      if (!val) { showToast('Collez un JSON valide avant d\'importer.'); return; }
+      applyImportedData(val);
+    }
+
+    function renderTabs() {
+      const tabs = document.getElementById('character-tabs');
+      const items = state.characters.map(c => {
+        const active = c.id === state.activeId;
+        const cls = active
+          ? 'bg-sky-500/20 text-sky-300 border-sky-400/60 shadow-sm'
+          : 'bg-hull-800 text-slate-300 border-hull-700 hover:bg-hull-700';
+        return `
+          <button onclick="selectCharacter('${c.id}')" class="tap-btn shrink-0 px-3.5 py-2 rounded-xl border text-sm font-semibold flex items-center gap-2 ${cls}">
+            <span>${escapeHtml(c.name || 'Sans nom')}</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded bg-hull-950/60 text-slate-400">${escapeHtml(c.stats.health)}/${escapeHtml(c.stats.maxHealth)}</span>
+          </button>
+        `;
+      }).join('');
+
+      tabs.innerHTML = items + `
+        <button onclick="addCharacter()" class="tap-btn shrink-0 px-3.5 py-2 rounded-xl border border-dashed border-sky-500/50 bg-sky-500/5 hover:bg-sky-500/15 text-sky-300 text-sm font-semibold">
+          + Ajouter un personnage
+        </button>
+      `;
+    }
+
+    function renderWelcome() {
+      return `
+        <div class="max-w-xl mx-auto mt-6 sm:mt-12 bg-hull-900 border border-hull-700 rounded-2xl p-6 sm:p-8 text-center shadow-xl">
+          <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-3xl">🚀</div>
+          <h2 class="text-xl sm:text-2xl font-bold text-slate-100 mb-2">Prêt pour la mission</h2>
+          <p class="text-sm text-slate-400 leading-relaxed mb-6">
+            Votre fiche mémo <strong class="text-slate-200">Core Space</strong> est vierge. Créez vos personnages au début de la mission pour suivre en un clic leurs <span class="text-sky-300">actions</span>, leur <span class="text-amber-300">Effort</span>, la signification des <span class="text-emerald-300">icônes</span> de leur équipement et leurs compétences actives.
+          </p>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button onclick="addCharacter()" class="tap-btn w-full sm:w-auto px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-hull-950 font-bold text-sm shadow-lg">+ Créer mon premier personnage</button>
+            <button onclick="loadExampleCharacter()" class="tap-btn w-full sm:w-auto px-5 py-3 rounded-xl bg-hull-800 hover:bg-hull-700 border border-hull-600 text-slate-300 font-medium text-sm">Charger un exemple</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCharacterHeader(c) {
+      const statusObj = STATUS_OPTIONS.find(s => s.value === c.status) || STATUS_OPTIONS[0];
+      return `
+        <div class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md mb-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3">
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-hull-800 border border-hull-600 flex items-center justify-center text-xl font-bold text-sky-400">
+                ${escapeHtml((c.name || '?').charAt(0).toUpperCase())}
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="text-lg sm:text-xl font-bold text-slate-100">${escapeHtml(c.name || 'Sans nom')}</h2>
+                  ${c.role ? `<span class="text-xs px-2 py-0.5 rounded-full bg-hull-800 border border-hull-600 text-slate-300">${escapeHtml(c.role)}</span>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <button onclick="cycleStatus()" class="tap-btn text-xs font-semibold px-2.5 py-1 rounded-lg border ${statusObj.color}" title="Appuyer pour changer le statut">
+                    ● ${escapeHtml(c.status)}
+                  </button>
+                  <div class="flex items-center gap-1 bg-hull-950 border border-hull-700 rounded-lg px-2 py-0.5 text-xs">
+                    <span class="text-slate-400">Santé</span>
+                    <button onclick="adjustHealth(-1)" class="tap-btn w-6 h-6 rounded bg-hull-800 hover:bg-hull-700 text-slate-200 font-bold">−</button>
+                    <span class="font-bold text-slate-100 min-w-[2.4rem] text-center">${escapeHtml(c.stats.health)}/${escapeHtml(c.stats.maxHealth)}</span>
+                    <button onclick="adjustHealth(1)" class="tap-btn w-6 h-6 rounded bg-hull-800 hover:bg-hull-700 text-slate-200 font-bold">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="inline-flex rounded-xl bg-hull-950 p-1 border border-hull-700">
+              <button onclick="setMode('play')" class="tap-btn px-3 py-1.5 rounded-lg text-xs font-semibold ${state.mode === 'play' ? 'bg-sky-500 text-hull-950' : 'text-slate-300 hover:text-white'}">▶ Tour de jeu</button>
+              <button onclick="setMode('edit')" class="tap-btn px-3 py-1.5 rounded-lg text-xs font-semibold ${state.mode === 'edit' ? 'bg-sky-500 text-hull-950' : 'text-slate-300 hover:text-white'}">✎ Modifier la fiche</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-4 pt-3 border-t border-hull-800">
+            <div class="bg-hull-950/80 border border-hull-800 rounded-xl px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Dépl.</div><div class="text-base font-bold text-slate-100">${escapeHtml(c.stats.move)}</div></div>
+            <div class="bg-hull-950/80 border border-hull-800 rounded-xl px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Combat</div><div class="text-base font-bold text-slate-100">${escapeHtml(c.stats.combat)}</div></div>
+            <div class="bg-hull-950/80 border border-hull-800 rounded-xl px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Tir</div><div class="text-base font-bold text-slate-100">${escapeHtml(c.stats.ranged)}</div></div>
+            <div class="bg-hull-950/80 border border-hull-800 rounded-xl px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Tech</div><div class="text-base font-bold text-slate-100">${escapeHtml(c.stats.tech)}</div></div>
+            <div class="bg-hull-950/80 border border-hull-800 rounded-xl px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Santé Max</div><div class="text-base font-bold text-emerald-400">${escapeHtml(c.stats.maxHealth)}</div></div>
+            <div class="bg-hull-950/80 border border-hull-800 rounded-xl px-2.5 py-2 text-center"><div class="text-[10px] uppercase tracking-wider text-slate-400">Effort Max</div><div class="text-base font-bold text-amber-400">${escapeHtml(c.stats.maxEffort)}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayMode(c) {
+      const engagedWarning = c.status === 'Engagé au CàC'
+        ? `<div class="mb-3 p-3 rounded-xl bg-orange-500/15 border border-orange-500/50 text-orange-200 text-xs sm:text-sm font-medium">⚠️ <strong>Engagé au corps-à-corps :</strong> attention aux restrictions d'action (impossible de fouiller ou de tirer librement sans se désengager selon les règles).</div>`
+        : '';
+
+      const usedIconIds = new Set();
+      c.items.forEach(item => (item.icons || []).forEach(id => usedIconIds.add(id)));
+      const charIcons = state.iconDictionary.filter(ic => usedIconIds.has(ic.id));
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 space-y-4">
+            <section class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400">⚡ Actions du tour</h3>
+                <button onclick="endTurn()" class="tap-btn px-3 py-1.5 rounded-lg bg-hull-800 hover:bg-hull-700 border border-hull-600 text-xs font-semibold text-slate-200">Fin de tour ↺</button>
+              </div>
+              ${engagedWarning}
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button onclick="toggleTurnFlag('action1')" class="tap-btn p-3 rounded-xl border text-left ${c.turn.action1 ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-hull-950 border-hull-700 text-slate-300'}"><div class="text-xs font-semibold opacity-80">Action 1</div><div class="text-sm font-bold mt-0.5">${c.turn.action1 ? '✔ Faite' : '○ Dispo'}</div></button>
+                <button onclick="toggleTurnFlag('action2')" class="tap-btn p-3 rounded-xl border text-left ${c.turn.action2 ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-hull-950 border-hull-700 text-slate-300'}"><div class="text-xs font-semibold opacity-80">Action 2</div><div class="text-sm font-bold mt-0.5">${c.turn.action2 ? '✔ Faite' : '○ Dispo'}</div></button>
+                <button onclick="toggleTurnFlag('freeAction')" class="tap-btn p-3 rounded-xl border text-left ${c.turn.freeAction ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-hull-950 border-hull-700 text-slate-300'}"><div class="text-xs font-semibold opacity-80">Sans effort</div><div class="text-sm font-bold mt-0.5">${c.turn.freeAction ? '✔ Utilisée' : '○ Dispo'}</div></button>
+                <div class="p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 flex flex-col justify-between">
+                  <div class="text-xs font-semibold text-amber-300">Effort utilisé</div>
+                  <div class="flex items-center justify-between mt-1">
+                    <button onclick="adjustEffort(-1)" class="tap-btn w-7 h-7 rounded-lg bg-hull-950 border border-amber-500/40 text-amber-300 font-bold">−</button>
+                    <span class="text-base font-extrabold text-amber-200">${escapeHtml(c.turn.effortUsed)}/${escapeHtml(c.stats.maxEffort)}</span>
+                    <button onclick="adjustEffort(1)" class="tap-btn w-7 h-7 rounded-lg bg-hull-950 border border-amber-500/40 text-amber-300 font-bold">+</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">🎯 Mes compétences actives</h3>
+                <button onclick="setMode('edit')" class="text-xs text-sky-400 hover:underline">+ Gérer</button>
+              </div>
+              ${c.skills.length === 0 ? `<p class="text-xs text-slate-400 bg-hull-950 border border-dashed border-hull-700 rounded-xl p-3">Aucune compétence enregistrée pour ${escapeHtml(c.name)}.</p>` : `
+                <div class="space-y-2.5">
+                  ${c.skills.map(s => {
+                    const costColor = s.cost === 'Sans effort'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : s.cost === 'Effort'
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                        : 'bg-sky-500/15 text-sky-300 border-sky-500/40';
+                    return `
+                      <div onclick="toggleSkillUsed('${s.id}')" class="tap-btn cursor-pointer p-3 rounded-xl border transition ${s.used ? 'bg-hull-950/60 border-hull-800 opacity-60' : 'bg-hull-800 border-hull-600 hover:border-sky-400/50'}">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                          <div class="flex items-center gap-2">
+                            <span class="text-sm font-bold ${s.used ? 'line-through text-slate-400' : 'text-slate-100'}">${escapeHtml(s.name || 'Compétence')}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${costColor}">${escapeHtml(s.cost)}</span>
+                          </div>
+                          <span class="text-xs font-medium ${s.used ? 'text-slate-400' : 'text-sky-300'}">${s.used ? '✔ Utilisée' : 'Disponible'}</span>
+                        </div>
+                        ${s.trigger ? `<div class="text-xs text-slate-400"><strong class="text-slate-300">Quand :</strong> ${escapeHtml(s.trigger)}</div>` : ''}
+                        ${s.effect ? `<div class="text-xs text-slate-300 mt-0.5"><strong>Effet :</strong> ${escapeHtml(s.effect)}</div>` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </section>
+
+            <section class="bg-hull-900 border border-hull-700 rounded-2xl overflow-hidden shadow-md">
+              <button onclick="toggleUiSection('tacticsOpen')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-hull-800/50">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">🧭 Aide tactique rapide (Arbre de décision)</h3>
+                <span class="text-slate-400 text-xs">${state.ui.tacticsOpen ? '▲ Masquer' : '▼ Afficher'}</span>
+              </button>
+              ${state.ui.tacticsOpen ? `
+                <div class="px-4 pb-4 pt-1 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  <div class="p-3 rounded-xl bg-hull-950 border border-rose-500/30"><div class="font-bold text-rose-300 mb-1">Ennemi en vue</div><p class="text-slate-300">Priorité : <strong>tir / neutralisation</strong> ou déplacement à couvert.</p></div>
+                  <div class="p-3 rounded-xl bg-hull-950 border border-emerald-500/30"><div class="font-bold text-emerald-300 mb-1">Zone calme / Fouille</div><p class="text-slate-300"><strong>Fouillez / interagissez</strong> avec le conteneur ou la console la plus proche.</p></div>
+                  <div class="p-3 rounded-xl bg-hull-950 border border-amber-500/30"><div class="font-bold text-amber-300 mb-1">Menace / Purge proche</div><p class="text-slate-300"><strong>Repositionnez-vous</strong> ou verrouillez une porte. Gardez votre Effort.</p></div>
+                </div>
+              ` : ''}
+            </section>
+
+            <section class="bg-hull-900 border border-hull-700 rounded-2xl overflow-hidden shadow-md">
+              <button onclick="toggleUiSection('disputesOpen')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-hull-800/50">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-rose-400">⚖️ Litiges fréquents & FAQ maison</h3>
+                <span class="text-slate-400 text-xs">${state.ui.disputesOpen ? '▲ Masquer' : '▼ Afficher'}</span>
+              </button>
+              ${state.ui.disputesOpen ? `
+                <div class="px-4 pb-4 pt-1 space-y-2.5 text-xs">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${state.disputes.map(d => `
+                      <div class="p-2.5 rounded-xl bg-hull-950 border border-hull-800 flex items-start justify-between gap-2">
+                        <div>
+                          <div class="font-bold text-rose-300 mb-0.5">${escapeHtml(d.topic)}</div>
+                          <p class="text-slate-300 leading-relaxed">${escapeHtml(d.rule)}</p>
+                        </div>
+                        <button onclick="removeDisputeRule('${d.id}')" class="tap-btn shrink-0 text-slate-500 hover:text-rose-400 px-1" title="Supprimer">✕</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="pt-2 border-t border-hull-800 flex flex-col sm:flex-row gap-2">
+                    <input id="new-dispute-topic" type="text" placeholder="Sujet (ex. Renforts Purge)" class="sm:w-1/3 px-2.5 py-1.5 rounded-lg border text-xs" />
+                    <input id="new-dispute-rule" type="text" placeholder="Rappel court de votre règle de table..." class="flex-1 px-2.5 py-1.5 rounded-lg border text-xs" />
+                    <button onclick="addDisputeRule()" class="tap-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-semibold text-xs shrink-0">+ Ajouter</button>
+                  </div>
+                </div>
+              ` : ''}
+            </section>
+          </div>
+
+          <div class="lg:col-span-5 space-y-4">
+            <section class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-400">🔍 Décodeur d'icônes</h3>
+                <button onclick="openDictionaryModal()" class="text-xs text-sky-400 hover:underline">Tout voir</button>
+              </div>
+              ${charIcons.length === 0 ? `<p class="text-xs text-slate-400 bg-hull-950 border border-dashed border-hull-700 rounded-xl p-3">Ajoutez des équipements avec des icônes pour afficher leur traduction ici.</p>` : `
+                <div class="space-y-2">
+                  ${charIcons.map(ic => `
+                    <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-hull-950 border border-hull-800">
+                      <span class="w-8 h-8 shrink-0 rounded-lg bg-hull-800 border border-hull-600 flex items-center justify-center text-base">${escapeHtml(ic.symbol)}</span>
+                      <div class="text-xs"><div class="font-bold text-slate-100">${escapeHtml(ic.label)}</div><div class="text-slate-400">${escapeHtml(ic.desc)}</div></div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </section>
+
+            <section class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">🎒 Armes & Équipements</h3>
+                <button onclick="setMode('edit')" class="text-xs text-sky-400 hover:underline">+ Modifier</button>
+              </div>
+              ${c.items.length === 0 ? `<p class="text-xs text-slate-400 bg-hull-950 border border-dashed border-hull-700 rounded-xl p-3">Aucun équipement renseigné.</p>` : `
+                <div class="space-y-2">
+                  ${c.items.map(item => `
+                    <div class="p-3 rounded-xl bg-hull-950 border border-hull-800">
+                      <div class="flex items-center justify-between gap-2"><span class="text-sm font-bold text-slate-100">${escapeHtml(item.name || 'Objet')}</span><span class="text-[11px] px-2 py-0.5 rounded bg-hull-800 text-slate-300">${escapeHtml(item.type)}</span></div>
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-1">
+                        ${item.range ? `<span>Portée : <strong class="text-slate-200">${escapeHtml(item.range)}</strong></span>` : ''}
+                        ${item.dice ? `<span>Dés : <strong class="text-sky-300">${escapeHtml(item.dice)}</strong></span>` : ''}
+                      </div>
+                      ${(item.icons && item.icons.length) ? `<div class="flex flex-wrap gap-1 mt-2">${item.icons.map(id => { const ic = state.iconDictionary.find(x => x.id === id); return ic ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-hull-800 border border-hull-600 text-slate-200">${escapeHtml(ic.symbol)} ${escapeHtml(ic.label)}</span>` : ''; }).join('')}</div>` : ''}
+                      ${item.note ? `<p class="text-xs text-slate-400 mt-1.5 italic">${escapeHtml(item.note)}</p>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </section>
+
+            <section class="bg-hull-900 border border-hull-700 rounded-2xl overflow-hidden shadow-md">
+              <button onclick="toggleUiSection('actionsOpen')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-hull-800/50">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400">📋 Actions possibles</h3>
+                <span class="text-slate-400 text-xs">${state.ui.actionsOpen ? '▲ Masquer' : '▼ Afficher'}</span>
+              </button>
+              ${state.ui.actionsOpen ? `
+                <div class="px-4 pb-4 pt-1 space-y-1.5 text-xs">
+                  <div class="p-2 rounded-lg bg-hull-950 border border-sky-500/20"><strong class="text-sky-300">Déplacement :</strong> avancer sur la grille.</div>
+                  <div class="p-2 rounded-lg bg-hull-950 border border-sky-500/20"><strong class="text-sky-300">Tir / Attaque CàC :</strong> lancer les dés de l'arme équipée.</div>
+                  <div class="p-2 rounded-lg bg-hull-950 border border-sky-500/20"><strong class="text-sky-300">Fouille / Console :</strong> ouvrir une caisse ou activer un terminal.</div>
+                  <div class="p-2 rounded-lg bg-hull-950 border border-sky-500/20"><strong class="text-sky-300">Porte :</strong> ouvrir ou fermer un accès.</div>
+                  <div class="p-2 rounded-lg bg-hull-950 border border-emerald-500/25"><strong class="text-emerald-300">Sans effort :</strong> actions gratuites autorisées par le tour/compétence.</div>
+                  <div class="p-2 rounded-lg bg-hull-950 border border-amber-500/25"><strong class="text-amber-300">Effort :</strong> dépense de ressource pour pousser un jet ou bonus.</div>
+                </div>
+              ` : ''}
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEditMode(c) {
+      return `
+        <div class="space-y-4">
+          <section class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold uppercase tracking-wider text-sky-400">Identité & Caractéristiques</h3>
+              <div class="flex items-center gap-2">
+                <button onclick="duplicateActiveCharacter()" class="tap-btn px-3 py-1.5 rounded-lg bg-hull-800 hover:bg-hull-700 border border-hull-600 text-xs text-slate-200">Dupliquer</button>
+                <button onclick="deleteActiveCharacter()" class="tap-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-xs text-rose-300">Supprimer</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block text-xs text-slate-400 mb-1">Nom du personnage</label><input type="text" value="${escapeHtml(c.name)}" oninput="updateCharField('name', this.value)" class="w-full px-3 py-2 rounded-lg border text-sm" /></div>
+              <div><label class="block text-xs text-slate-400 mb-1">Rôle / Classe</label><input type="text" value="${escapeHtml(c.role)}" oninput="updateCharField('role', this.value)" class="w-full px-3 py-2 rounded-lg border text-sm" /></div>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              ${[['move','Déplacement'],['combat','Combat'],['ranged','Tir'],['tech','Fouille/Tech'],['maxHealth','Santé Max'],['maxEffort','Effort Max']].map(([key, label]) => `
+                <div><label class="block text-[11px] text-slate-400 mb-1">${label}</label><input type="number" min="0" value="${escapeHtml(c.stats[key])}" oninput="updateCharStat('${key}', this.value)" class="w-full px-2.5 py-2 rounded-lg border text-sm text-center font-bold" /></div>
+              `).join('')}
+            </div>
+            <div><label class="block text-xs text-slate-400 mb-1">Notes de campagne</label><textarea rows="2" oninput="updateCharField('notes', this.value)" class="w-full px-3 py-2 rounded-lg border text-sm">${escapeHtml(c.notes)}</textarea></div>
+          </section>
+
+          <section class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md space-y-3">
+            <div class="flex items-center justify-between"><h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">🎒 Armes & Équipements</h3><button onclick="addItem()" class="tap-btn px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-hull-950 font-bold text-xs">+ Ajouter</button></div>
+            ${c.items.map(item => `
+              <div class="p-3 rounded-xl bg-hull-950 border border-hull-700 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input type="text" value="${escapeHtml(item.name)}" oninput="updateItem('${item.id}', 'name', this.value)" placeholder="Nom" class="sm:col-span-4 px-3 py-2 rounded-lg border text-sm" />
+                  <select onchange="updateItem('${item.id}', 'type', this.value)" class="sm:col-span-2 px-2 py-2 rounded-lg border text-sm">${['Tir','Mêlée','Armure','Objet'].map(t => `<option value="${t}" ${item.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+                  <input type="text" value="${escapeHtml(item.range)}" oninput="updateItem('${item.id}', 'range', this.value)" placeholder="Portée" class="sm:col-span-3 px-3 py-2 rounded-lg border text-sm" />
+                  <div class="sm:col-span-3 flex gap-1.5"><input type="text" value="${escapeHtml(item.dice)}" oninput="updateItem('${item.id}', 'dice', this.value)" placeholder="Dés" class="w-full px-3 py-2 rounded-lg border text-sm" /><button onclick="removeItem('${item.id}')" class="tap-btn px-2.5 rounded-lg bg-hull-800 text-slate-400 border border-hull-700">✕</button></div>
+                </div>
+                <input type="text" value="${escapeHtml(item.note)}" oninput="updateItem('${item.id}', 'note', this.value)" placeholder="Note..." class="w-full px-3 py-1.5 rounded-lg border text-xs" />
+                <div class="flex flex-wrap gap-1.5">${state.iconDictionary.map(ic => { const active = (item.icons || []).includes(ic.id); return `<button onclick="toggleItemIcon('${item.id}', '${ic.id}')" class="tap-btn text-xs px-2 py-1 rounded-lg border ${active ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-hull-900 border-hull-700 text-slate-400'}">${escapeHtml(ic.symbol)} ${escapeHtml(ic.label)}</button>`; }).join('')}</div>
+              </div>
+            `).join('')}
+          </section>
+
+          <section class="bg-hull-900 border border-hull-700 rounded-2xl p-4 shadow-md space-y-3">
+            <div class="flex items-center justify-between"><h3 class="text-sm font-bold uppercase tracking-wider text-slate-200">🎯 Compétences</h3><button onclick="addSkill()" class="tap-btn px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-hull-950 font-bold text-xs">+ Ajouter</button></div>
+            ${c.skills.map(skill => `
+              <div class="p-3 rounded-xl bg-hull-950 border border-hull-700 space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input type="text" value="${escapeHtml(skill.name)}" oninput="updateSkill('${skill.id}', 'name', this.value)" placeholder="Nom" class="sm:col-span-6 px-3 py-2 rounded-lg border text-sm" />
+                  <select onchange="updateSkill('${skill.id}', 'cost', this.value)" class="sm:col-span-5 px-2 py-2 rounded-lg border text-sm">${['Action','Sans effort','Effort'].map(k => `<option value="${k}" ${skill.cost === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+                  <button onclick="removeSkill('${skill.id}')" class="tap-btn sm:col-span-1 px-2.5 py-2 rounded-lg bg-hull-800 text-slate-400 border border-hull-700">✕</button>
+                </div>
+                <input type="text" value="${escapeHtml(skill.trigger)}" oninput="updateSkill('${skill.id}', 'trigger', this.value)" placeholder="Quand ça se déclenche..." class="w-full px-3 py-1.5 rounded-lg border text-xs" />
+                <input type="text" value="${escapeHtml(skill.effect)}" oninput="updateSkill('${skill.id}', 'effect', this.value)" placeholder="Ce que ça change..." class="w-full px-3 py-1.5 rounded-lg border text-xs" />
+              </div>
+            `).join('')}
+          </section>
+
+          <div class="flex justify-end"><button onclick="setMode('play')" class="tap-btn px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-hull-950 font-bold text-sm shadow-lg">✔ Retour au mode Tour de jeu</button></div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderTabs();
+      const container = document.getElementById('app-content');
+      const c = getActiveChar();
+      container.innerHTML = !c ? renderWelcome() : renderCharacterHeader(c) + (state.mode === 'edit' ? renderEditMode(c) : renderPlayMode(c));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { loadState(); render(); });
+  </script>
+</body>
+</html>
