@@ -25,6 +25,8 @@
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
     input, textarea { background:rgba(0,0,0,.35); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:.9rem; }
     textarea { width:100%; min-height:80px; }
+    ul.loot { list-style:none; padding:0; margin:8px 0 0; }
+    ul.loot li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.07); font-size:.88rem; }
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:14px; z-index:40; }
     .modal-bg.open { display:flex; }
     .modal { width:100%; max-width:600px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; max-height:88vh; overflow:auto; }
@@ -51,14 +53,15 @@
   <nav class="tabs">
     <button type="button" class="tab-btn active" data-tab="chars">Personnages</button>
     <button type="button" class="tab-btn" data-tab="campaign">Campagne &amp; Vaisseau</button>
+    <button type="button" class="tab-btn" data-tab="icons">Icônes</button>
     <button type="button" class="tab-btn" data-tab="notes">Notes</button>
   </nav>
 
   <main>
     <section id="panel-chars" class="panel active">
       <div class="card">
-        <div class="row" style="justify-content:flex-start;">
-          <input id="char-name" type="text" placeholder="Nom du personnage..." />
+        <div class="row" style="justify-content:flex-start; flex-wrap:wrap;">
+          <input id="char-name" type="text" placeholder="Nom du personnage..." style="flex:1; min-width:160px;" />
           <input id="char-hp" type="number" value="6" min="1" style="width:72px;" />
           <button id="btn-add-char" type="button" class="ok">+ Ajouter</button>
         </div>
@@ -77,7 +80,15 @@
           <h3>Vaisseau</h3>
           <div class="row"><label>Nom</label><input id="ship-name" type="text" style="width:160px;" /></div>
           <div class="row"><label>Coque</label><input id="ship-hull" type="number" style="width:80px;" /></div>
-          <textarea id="ship-mods" placeholder="Modules, améliorations, soute..."></textarea>
+          <textarea id="ship-mods" placeholder="Modules, améliorations..."></textarea>
+        </div>
+        <div class="card">
+          <h3>Soute partagée (objets ramassés)</h3>
+          <div class="row" style="justify-content:flex-start;">
+            <input id="cargo-input" type="text" placeholder="Ex: 1x Cellule d'énergie..." style="flex:1;" />
+            <button id="btn-add-cargo" type="button" class="ok">+ Objet</button>
+          </div>
+          <ul id="cargo-list" class="loot"></ul>
         </div>
       </div>
       <div class="card">
@@ -90,6 +101,14 @@
       <div class="card">
         <h3>Historique</h3>
         <ul id="history-list" style="padding-left:18px; margin:0;"></ul>
+      </div>
+    </section>
+
+    <section id="panel-icons" class="panel">
+      <div class="card">
+        <h3>Décodeur d'icônes</h3>
+        <input id="icon-filter" type="text" placeholder="Filtrer (effort, fouille, tir, blocage, alerte)..." style="width:100%; margin-bottom:8px;" />
+        <ul id="icon-list" class="loot"></ul>
       </div>
     </section>
 
@@ -133,12 +152,20 @@
       b.textContent = 'Erreur JS : ' + e.message;
     });
 
-    const KEY = 'core_space_memo_v3';
+    const KEY = 'core_space_memo_v3_1';
+    const ICONS = [
+      ['⚡ Effort', 'Réserve d\'énergie pour relancer ou booster une action.'],
+      ['📦 Fouille', 'Explorer un jeton ou conteneur ; vérifier l\'événement.'],
+      ['🎯 Tir', 'Attaque à distance ; vérifier la ligne de vue.'],
+      ['🛡️ Blocage', 'Réduction ou annulation de dégâts selon l\'équipement.'],
+      ['🚨 Alerte', 'Hausse de tension / hostilité de la mission.']
+    ];
+
     const initial = {
       turn: 1,
       notes: '',
-      chars: [{ id: 1, name: 'Capitaine', hp: 6, hpMax: 6, effort: 2 }],
-      campaign: { mission: 1, ua: 0, ship: { name: '', hull: 6, mods: '' }, roster: [], history: [] }
+      chars: [{ id: 1, name: 'Capitaine', hp: 6, hpMax: 6, effort: 2, items: ['Pistolet laser'] }],
+      campaign: { mission: 1, ua: 0, ship: { name: '', hull: 6, mods: '', cargo: [] }, roster: [], history: [] }
     };
 
     let db = JSON.parse(JSON.stringify(initial));
@@ -149,6 +176,7 @@
         db = Object.assign(JSON.parse(JSON.stringify(initial)), parsed);
         db.campaign = Object.assign(JSON.parse(JSON.stringify(initial.campaign)), parsed.campaign || {});
         db.campaign.ship = Object.assign(JSON.parse(JSON.stringify(initial.campaign.ship)), (parsed.campaign && parsed.campaign.ship) || {});
+        if (!Array.isArray(db.campaign.ship.cargo)) db.campaign.ship.cargo = [];
       }
     } catch (_) {}
 
@@ -166,6 +194,15 @@
       });
     }
 
+    function renderIcons() {
+      const q = (document.getElementById('icon-filter').value || '').toLowerCase();
+      const ul = document.getElementById('icon-list');
+      ul.innerHTML = ICONS
+        .filter(([k, d]) => (k + ' ' + d).toLowerCase().includes(q))
+        .map(([k, d]) => `<li><span><strong>${k}</strong> — ${d}</span></li>`)
+        .join('');
+    }
+
     function render() {
       syncRoster();
       const c = db.campaign;
@@ -179,19 +216,59 @@
 
       const list = document.getElementById('chars-list');
       list.innerHTML = '';
-      db.chars.forEach(ch => {
+      db.chars.forEach((ch, idx) => {
+        if (!Array.isArray(ch.items)) ch.items = [];
         const card = document.createElement('div');
         card.className = 'card';
         card.innerHTML = `
-          <strong>${ch.name}</strong>
+          <div class="row">
+            <strong>${ch.name}</strong>
+            <button type="button" class="danger" data-del="1">✕</button>
+          </div>
           <div class="row"><span>PV ${ch.hp}/${ch.hpMax}</span><div><button type="button" data-hp="-1">-</button> <button type="button" data-hp="1">+</button></div></div>
           <div class="row"><span>Effort ${ch.effort}</span><div><button type="button" data-ef="-1">-</button> <button type="button" data-ef="1">+</button></div></div>
+          <div class="row" style="justify-content:flex-start;">
+            <input type="text" placeholder="Objet ramassé..." data-item-in="1" style="flex:1; min-width:0;" />
+            <button type="button" class="ok" data-item-add="1">+</button>
+          </div>
+          <ul class="loot" data-item-list="1"></ul>
         `;
+        card.querySelector('[data-del="1"]').onclick = () => {
+          db.campaign.roster = db.campaign.roster.filter(r => r.name !== ch.name);
+          db.chars.splice(idx, 1);
+          save();
+        };
         card.querySelector('[data-hp="-1"]').onclick = () => { ch.hp = Math.max(0, ch.hp - 1); save(); };
         card.querySelector('[data-hp="1"]').onclick = () => { ch.hp = Math.min(ch.hpMax, ch.hp + 1); save(); };
         card.querySelector('[data-ef="-1"]').onclick = () => { ch.effort = Math.max(0, ch.effort - 1); save(); };
         card.querySelector('[data-ef="1"]').onclick = () => { ch.effort += 1; save(); };
+
+        const itemInput = card.querySelector('[data-item-in="1"]');
+        card.querySelector('[data-item-add="1"]').onclick = () => {
+          const val = itemInput.value.trim();
+          if (!val) return;
+          ch.items.push(val);
+          itemInput.value = '';
+          save();
+        };
+
+        const itemUl = card.querySelector('[data-item-list="1"]');
+        ch.items.forEach((it, i) => {
+          const li = document.createElement('li');
+          li.innerHTML = `<span>${it}</span><button type="button" class="danger">✕</button>`;
+          li.querySelector('button').onclick = () => { ch.items.splice(i, 1); save(); };
+          itemUl.appendChild(li);
+        });
         list.appendChild(card);
+      });
+
+      const cargoUl = document.getElementById('cargo-list');
+      cargoUl.innerHTML = '';
+      c.ship.cargo.forEach((it, i) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span>${it}</span><button type="button" class="danger">✕</button>`;
+        li.querySelector('button').onclick = () => { c.ship.cargo.splice(i, 1); save(); };
+        cargoUl.appendChild(li);
       });
 
       const tbody = document.getElementById('xp-body');
@@ -210,6 +287,8 @@
       hist.innerHTML = c.history.length
         ? c.history.map(h => `<li>Mission #${h.mission} (${h.date}) : ${h.uaGain >= 0 ? '+' : ''}${h.uaGain} UA${h.note ? ' — ' + h.note : ''}</li>`).join('')
         : '<li>Aucune mission clôturée.</li>';
+
+      renderIcons();
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -221,6 +300,7 @@
       });
     });
 
+    document.getElementById('icon-filter').addEventListener('input', renderIcons);
     document.getElementById('btn-turn').addEventListener('click', () => { db.turn += 1; save(); });
     document.getElementById('btn-reset').addEventListener('click', () => { db.turn = 1; db.chars.forEach(ch => ch.hp = ch.hpMax); save(); });
 
@@ -252,8 +332,17 @@
       const name = document.getElementById('char-name').value.trim();
       const hpMax = Math.max(1, Number(document.getElementById('char-hp').value) || 6);
       if (!name) return;
-      db.chars.push({ id: Date.now(), name, hp: hpMax, hpMax, effort: 2 });
+      db.chars.push({ id: Date.now(), name, hp: hpMax, hpMax, effort: 2, items: [] });
       document.getElementById('char-name').value = '';
+      save();
+    });
+
+    document.getElementById('btn-add-cargo').addEventListener('click', () => {
+      const el = document.getElementById('cargo-input');
+      const val = el.value.trim();
+      if (!val) return;
+      db.campaign.ship.cargo.push(val);
+      el.value = '';
       save();
     });
 
