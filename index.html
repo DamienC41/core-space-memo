@@ -222,4 +222,347 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         db = Object.assign(JSON.parse(JSON.stringify(initial)), parsed);
-        db.campaign = Object.assign(JSON.parse(JSON.stringify(initial.campaign)),
+        db.campaign = Object.assign(JSON.parse(JSON.stringify(initial.campaign)), parsed.campaign || {});
+        db.campaign.ship = Object.assign(JSON.parse(JSON.stringify(initial.campaign.ship)), (parsed.campaign && parsed.campaign.ship) || {});
+        if (!Array.isArray(db.campaign.ship.cargo)) db.campaign.ship.cargo = [];
+      }
+    } catch (_) {}
+
+    function getLinkedEffects(text) {
+      const lower = (text || '').toLowerCase();
+      const matched = ICON_DEFS.filter(def =>
+        lower.includes(def.symbol) || new RegExp(`\\b${def.code}\\b`, 'i').test(lower)
+      );
+      if (!matched.length && /(fusil|pistolet|carabine|lance|épée|couteau|canon|grenade|arme|blaster)/i.test(lower)) {
+        return ['🎯 Tir : Attaque à distance (vérifier ligne de vue).', '📏 Portée : Vérifier la distance sur la fiche.'];
+      }
+      return matched.map(def => `${def.symbol} ${def.label} : ${def.effect}`);
+    }
+
+    function buildIconChips(barEl, inputEl, previewEl) {
+      barEl.innerHTML = '';
+      ICON_DEFS.slice(0, 8).forEach(def => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'icon-chip';
+        btn.textContent = `${def.symbol} ${def.label}`;
+        btn.onclick = () => {
+          const cur = inputEl.value.trim();
+          inputEl.value = cur ? `${cur} ${def.symbol}` : def.symbol;
+          if (previewEl) {
+            const eff = getLinkedEffects(inputEl.value);
+            previewEl.textContent = eff.length ? 'Effets liés : ' + eff.join(' · ') : '';
+          }
+          inputEl.focus();
+        };
+        barEl.appendChild(btn);
+      });
+    }
+
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) {}
+      render();
+    }
+
+    function syncRoster() {
+      if (!Array.isArray(db.campaign.roster)) db.campaign.roster = [];
+      db.chars.forEach(c => {
+        if (!db.campaign.roster.some(r => r.name === c.name)) {
+          db.campaign.roster.push({ name: c.name, xp: 0, sp: 0, skills: '' });
+        }
+      });
+    }
+
+    function renderPhase() {
+      const p = PHASES[db.phase % PHASES.length];
+      document.getElementById('phase-title').textContent = p.title;
+      document.getElementById('phase-desc').textContent = p.desc;
+      const pills = document.getElementById('phase-pills');
+      pills.innerHTML = PHASES.map((ph, i) =>
+        `<span class="phase-pill ${i === db.phase ? 'current' : ''}">${i + 1}. ${ph.title.split('—')[1].trim()}</span>`
+      ).join('');
+    }
+
+    function renderIcons() {
+      const q = (document.getElementById('icon-filter').value || '').toLowerCase();
+      const ul = document.getElementById('icon-list');
+      ul.innerHTML = ICON_DEFS
+        .filter(d => (`${d.symbol} ${d.label} ${d.cat} ${d.effect}`).toLowerCase().includes(q))
+        .map(d => `<li><div><strong>${d.symbol} ${d.label}</strong><span class="cat-tag">${d.cat}</span><span class="item-effect">${d.effect}</span></div></li>`)
+        .join('');
+    }
+
+    function renderItemRow(it, onDelete) {
+      const li = document.createElement('li');
+      const effects = getLinkedEffects(it);
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<strong>${it}</strong>` + (effects.length ? `<span class="item-effect">${effects.join(' · ')}</span>` : '');
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'danger';
+      del.textContent = '✕';
+      del.onclick = onDelete;
+      li.appendChild(wrap);
+      li.appendChild(del);
+      return li;
+    }
+
+    function render() {
+      syncRoster();
+      renderPhase();
+      const c = db.campaign;
+      document.getElementById('hud').textContent = `Tour ${db.turn} · Mission ${c.mission} · UA ${c.ua}`;
+      document.getElementById('cmp-mission').value = c.mission;
+      document.getElementById('cmp-ua').value = c.ua;
+      document.getElementById('ship-name').value = c.ship.name || '';
+      document.getElementById('ship-hull').value = c.ship.hull ?? 6;
+      document.getElementById('ship-mods').value = c.ship.mods || '';
+      document.getElementById('notes-area').value = db.notes || '';
+
+      const list = document.getElementById('chars-list');
+      list.innerHTML = '';
+      db.chars.forEach((ch, idx) => {
+        if (!Array.isArray(ch.items)) ch.items = [];
+        if (!Array.isArray(ch.skills)) ch.skills = [];
+        const apMax = ch.apMax || 2;
+        const ap = ch.ap ?? apMax;
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="row">
+            <strong>${ch.name}</strong>
+            <button type="button" class="danger" data-del="1">✕</button>
+          </div>
+          <div class="row">
+            <span>Actions restantes (${ap}/${apMax})</span>
+            <div>
+              <button type="button" data-ap="-1">-1</button>
+              <button type="button" data-ap-reset="1">Recharger</button>
+            </div>
+          </div>
+          <div class="row">
+            <span>Effort ${ch.effort}</span>
+            <div>
+              <button type="button" data-ef="-1">-</button>
+              <button type="button" data-ef="1">+</button>
+            </div>
+          </div>
+          <div class="row" style="justify-content:flex-start;">
+            <input type="text" placeholder="Compétence du tour..." data-sk-in="1" style="flex:1; min-width:0;" />
+            <button type="button" data-sk-add="1">+ Comp.</button>
+          </div>
+          <div class="icon-bar" data-sk-list="1"></div>
+          <div class="row" style="justify-content:flex-start;">
+            <input type="text" placeholder="Arme / objet (ex: Fusil 🎯 ⚡)..." data-item-in="1" style="flex:1; min-width:0;" />
+            <button type="button" class="ok" data-item-add="1">+</button>
+          </div>
+          <div class="icon-bar" data-chips="1"></div>
+          <span class="item-effect" data-preview="1"></span>
+          <ul class="loot" data-item-list="1"></ul>
+        `;
+
+        card.querySelector('[data-del="1"]').onclick = () => {
+          db.campaign.roster = db.campaign.roster.filter(r => r.name !== ch.name);
+          db.chars.splice(idx, 1);
+          save();
+        };
+        card.querySelector('[data-ap="-1"]').onclick = () => { ch.ap = Math.max(0, ap - 1); save(); };
+        card.querySelector('[data-ap-reset="1"]').onclick = () => { ch.ap = apMax; save(); };
+        card.querySelector('[data-ef="-1"]').onclick = () => { ch.effort = Math.max(0, ch.effort - 1); save(); };
+        card.querySelector('[data-ef="1"]').onclick = () => { ch.effort += 1; save(); };
+
+        const skIn = card.querySelector('[data-sk-in="1"]');
+        card.querySelector('[data-sk-add="1"]').onclick = () => {
+          const val = skIn.value.trim();
+          if (!val) return;
+          ch.skills.push({ name: val, used: false });
+          skIn.value = '';
+          save();
+        };
+
+        const skBar = card.querySelector('[data-sk-list="1"]');
+        ch.skills.forEach((sk, sIdx) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'icon-chip';
+          b.style.opacity = sk.used ? '0.45' : '1';
+          b.style.textDecoration = sk.used ? 'line-through' : 'none';
+          b.textContent = sk.name;
+          b.onclick = () => { sk.used = !sk.used; save(); };
+          b.oncontextmenu = (e) => { e.preventDefault(); ch.skills.splice(sIdx, 1); save(); };
+          skBar.appendChild(b);
+        });
+
+        const itemInput = card.querySelector('[data-item-in="1"]');
+        const previewEl = card.querySelector('[data-preview="1"]');
+        buildIconChips(card.querySelector('[data-chips="1"]'), itemInput, previewEl);
+        itemInput.oninput = () => {
+          const eff = getLinkedEffects(itemInput.value);
+          previewEl.textContent = eff.length ? 'Effets liés : ' + eff.join(' · ') : '';
+        };
+        card.querySelector('[data-item-add="1"]').onclick = () => {
+          const val = itemInput.value.trim();
+          if (!val) return;
+          ch.items.push(val);
+          itemInput.value = '';
+          save();
+        };
+
+        const itemUl = card.querySelector('[data-item-list="1"]');
+        ch.items.forEach((it, i) => {
+          itemUl.appendChild(renderItemRow(it, () => { ch.items.splice(i, 1); save(); }));
+        });
+        list.appendChild(card);
+      });
+
+      const cargoInput = document.getElementById('cargo-input');
+      const cargoPreview = document.getElementById('cargo-preview');
+      buildIconChips(document.querySelector('.icon-bar[data-target="cargo-input"]'), cargoInput, cargoPreview);
+      cargoInput.oninput = () => {
+        const eff = getLinkedEffects(cargoInput.value);
+        cargoPreview.textContent = eff.length ? 'Effets liés : ' + eff.join(' · ') : '';
+      };
+
+      const cargoUl = document.getElementById('cargo-list');
+      cargoUl.innerHTML = '';
+      c.ship.cargo.forEach((it, i) => {
+        cargoUl.appendChild(renderItemRow(it, () => { c.ship.cargo.splice(i, 1); save(); }));
+      });
+
+      const tbody = document.getElementById('xp-body');
+      tbody.innerHTML = '';
+      c.roster.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.name}</td><td><input type="number" value="${r.xp}" style="width:60px;"></td><td><input type="number" value="${r.sp}" style="width:60px;"></td><td><input type="text" value="${r.skills || ''}" style="width:100%;"></td>`;
+        const [xpIn, spIn, skIn] = tr.querySelectorAll('input');
+        xpIn.onchange = () => { r.xp = Number(xpIn.value) || 0; save(); };
+        spIn.onchange = () => { r.sp = Number(spIn.value) || 0; save(); };
+        skIn.onchange = () => { r.skills = skIn.value; save(); };
+        tbody.appendChild(tr);
+      });
+
+      const hist = document.getElementById('history-list');
+      hist.innerHTML = c.history.length
+        ? c.history.map(h => `<li>Mission #${h.mission} (${h.date}) : ${h.uaGain >= 0 ? '+' : ''}${h.uaGain} UA${h.note ? ' — ' + h.note : ''}</li>`).join('')
+        : '<li>Aucune mission clôturée.</li>';
+
+      renderIcons();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('icon-filter').addEventListener('input', renderIcons);
+    document.getElementById('btn-next-phase').addEventListener('click', () => {
+      if (db.phase < PHASES.length - 1) {
+        db.phase += 1;
+        save();
+      } else {
+        db.turn += 1;
+        db.phase = 0;
+        db.chars.forEach(ch => {
+          ch.ap = ch.apMax || 2;
+          if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
+        });
+        save();
+      }
+    });
+
+    document.getElementById('btn-turn').addEventListener('click', () => {
+      db.turn += 1;
+      db.phase = 0;
+      db.chars.forEach(ch => {
+        ch.ap = ch.apMax || 2;
+        if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
+      });
+      save();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      db.turn = 1;
+      db.phase = 0;
+      db.chars.forEach(ch => {
+        ch.ap = ch.apMax || 2;
+        if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
+      });
+      save();
+    });
+
+    const endModal = document.getElementById('end-modal');
+    document.getElementById('btn-end').addEventListener('click', () => {
+      document.getElementById('end-title').textContent = `Fin de mission #${db.campaign.mission}`;
+      document.getElementById('end-ua').value = 0;
+      document.getElementById('end-xp').value = 1;
+      document.getElementById('end-note').value = '';
+      endModal.classList.add('open');
+    });
+    document.getElementById('end-cancel').addEventListener('click', () => endModal.classList.remove('open'));
+    document.getElementById('end-save').addEventListener('click', () => {
+      const uaGain = Number(document.getElementById('end-ua').value) || 0;
+      const xpGain = Number(document.getElementById('end-xp').value) || 0;
+      const note = document.getElementById('end-note').value.trim();
+      const reset = document.getElementById('end-reset').checked;
+      syncRoster();
+      db.campaign.ua += uaGain;
+      db.campaign.roster.forEach(r => r.xp += xpGain);
+      db.campaign.history.unshift({ mission: db.campaign.mission, date: new Date().toLocaleDateString('fr-FR'), uaGain, note });
+      db.campaign.mission += 1;
+      if (reset) {
+        db.turn = 1;
+        db.phase = 0;
+        db.chars.forEach(ch => {
+          ch.ap = ch.apMax || 2;
+          if (Array.isArray(ch.skills)) ch.skills.forEach(s => (s.used = false));
+        });
+      }
+      endModal.classList.remove('open');
+      save();
+    });
+
+    document.getElementById('btn-add-char').addEventListener('click', () => {
+      const name = document.getElementById('char-name').value.trim();
+      const apMax = Math.max(1, Math.min(6, Number(document.getElementById('char-ap').value) || 2));
+      if (!name) return;
+      db.chars.push({ id: Date.now(), name, ap: apMax, apMax, effort: 2, items: [], skills: [] });
+      document.getElementById('char-name').value = '';
+      save();
+    });
+
+    document.getElementById('btn-add-cargo').addEventListener('click', () => {
+      const el = document.getElementById('cargo-input');
+      const val = el.value.trim();
+      if (!val) return;
+      db.campaign.ship.cargo.push(val);
+      el.value = '';
+      save();
+    });
+
+    document.getElementById('cmp-mission').onchange = e => { db.campaign.mission = Math.max(1, Number(e.target.value) || 1); save(); };
+    document.getElementById('cmp-ua').onchange = e => { db.campaign.ua = Number(e.target.value) || 0; save(); };
+    document.getElementById('ship-name').onchange = e => { db.campaign.ship.name = e.target.value; save(); };
+    document.getElementById('ship-hull').onchange = e => { db.campaign.ship.hull = Number(e.target.value) || 0; save(); };
+    document.getElementById('ship-mods').onchange = e => { db.campaign.ship.mods = e.target.value; save(); };
+    document.getElementById('notes-area').onchange = e => { db.notes = e.target.value; save(); };
+
+    const ioModal = document.getElementById('io-modal');
+    document.getElementById('btn-io').addEventListener('click', () => {
+      document.getElementById('io-text').value = JSON.stringify(db, null, 2);
+      ioModal.classList.add('open');
+    });
+    document.getElementById('io-close').addEventListener('click', () => ioModal.classList.remove('open'));
+    document.getElementById('io-import').addEventListener('click', () => {
+      try { db = JSON.parse(document.getElementById('io-text').value); ioModal.classList.remove('open'); save(); }
+      catch (_) { alert('JSON invalide'); }
+    });
+
+    render();
+  </script>
+</body>
+</html>
