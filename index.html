@@ -26,7 +26,10 @@
     input, textarea { background:rgba(0,0,0,.35); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 9px; font-size:.9rem; }
     textarea { width:100%; min-height:80px; }
     ul.loot { list-style:none; padding:0; margin:8px 0 0; }
-    ul.loot li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.07); font-size:.88rem; }
+    ul.loot li { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:6px 0; border-bottom:1px solid rgba(255,255,255,.07); font-size:.88rem; }
+    .item-effect { display:block; color:var(--muted); font-size:.8rem; margin-top:2px; }
+    .icon-bar { display:flex; flex-wrap:wrap; gap:5px; margin:4px 0 6px; }
+    .icon-chip { padding:3px 7px; font-size:.78rem; border-radius:999px; }
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.75); display:none; align-items:center; justify-content:center; padding:14px; z-index:40; }
     .modal-bg.open { display:flex; }
     .modal { width:100%; max-width:600px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; max-height:88vh; overflow:auto; }
@@ -83,11 +86,13 @@
           <textarea id="ship-mods" placeholder="Modules, améliorations..."></textarea>
         </div>
         <div class="card">
-          <h3>Soute partagée (objets ramassés)</h3>
+          <h3>Soute partagée (armes &amp; objets)</h3>
           <div class="row" style="justify-content:flex-start;">
-            <input id="cargo-input" type="text" placeholder="Ex: 1x Cellule d'énergie..." style="flex:1;" />
+            <input id="cargo-input" type="text" placeholder="Ex: Fusil laser 🎯 ⚡" style="flex:1;" />
             <button id="btn-add-cargo" type="button" class="ok">+ Objet</button>
           </div>
+          <div class="icon-bar" data-target="cargo-input"></div>
+          <div id="cargo-preview" class="item-effect"></div>
           <ul id="cargo-list" class="loot"></ul>
         </div>
       </div>
@@ -152,19 +157,19 @@
       b.textContent = 'Erreur JS : ' + e.message;
     });
 
-    const KEY = 'core_space_memo_v3_1';
-    const ICONS = [
-      ['⚡ Effort', 'Réserve d\'énergie pour relancer ou booster une action.'],
-      ['📦 Fouille', 'Explorer un jeton ou conteneur ; vérifier l\'événement.'],
-      ['🎯 Tir', 'Attaque à distance ; vérifier la ligne de vue.'],
-      ['🛡️ Blocage', 'Réduction ou annulation de dégâts selon l\'équipement.'],
-      ['🚨 Alerte', 'Hausse de tension / hostilité de la mission.']
+    const KEY = 'core_space_memo_v3_2';
+    const ICON_DEFS = [
+      { symbol: '🎯', code: 'tir', label: 'Tir', effect: 'Attaque à distance (vérifier ligne de vue).' },
+      { symbol: '⚡', code: 'effort', label: 'Effort', effect: 'Dépensable pour relancer ou booster l\'action.' },
+      { symbol: '📦', code: 'fouille', label: 'Fouille', effect: 'Permet/déclenche l\'exploration d\'un jeton.' },
+      { symbol: '🛡️', code: 'blocage', label: 'Blocage', effect: 'Réduit ou annule des dégâts entrants.' },
+      { symbol: '🚨', code: 'alerte', label: 'Alerte', effect: 'Augmente la tension ou l\'hostilité.' }
     ];
 
     const initial = {
       turn: 1,
       notes: '',
-      chars: [{ id: 1, name: 'Capitaine', hp: 6, hpMax: 6, effort: 2, items: ['Pistolet laser'] }],
+      chars: [{ id: 1, name: 'Capitaine', hp: 6, hpMax: 6, effort: 2, items: ['Pistolet laser 🎯 ⚡'] }],
       campaign: { mission: 1, ua: 0, ship: { name: '', hull: 6, mods: '', cargo: [] }, roster: [], history: [] }
     };
 
@@ -179,6 +184,37 @@
         if (!Array.isArray(db.campaign.ship.cargo)) db.campaign.ship.cargo = [];
       }
     } catch (_) {}
+
+    function getLinkedEffects(text) {
+      const lower = (text || '').toLowerCase();
+      const matched = ICON_DEFS.filter(def =>
+        lower.includes(def.symbol) || new RegExp(`\\b${def.code}\\b`, 'i').test(lower)
+      );
+      if (!matched.length && /(fusil|pistolet|carabine|lance|épée|couteau|canon|grenade|arme|blaster)/i.test(lower)) {
+        return ['🎯 Tir : Attaque à distance (vérifier ligne de vue).'];
+      }
+      return matched.map(def => `${def.symbol} ${def.label} : ${def.effect}`);
+    }
+
+    function buildIconChips(barEl, inputEl, previewEl) {
+      barEl.innerHTML = '';
+      ICON_DEFS.forEach(def => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'icon-chip';
+        btn.textContent = `${def.symbol} ${def.label}`;
+        btn.onclick = () => {
+          const cur = inputEl.value.trim();
+          inputEl.value = cur ? `${cur} ${def.symbol}` : def.symbol;
+          if (previewEl) {
+            const effects = getLinkedEffects(inputEl.value);
+            previewEl.textContent = effects.length ? 'Effets : ' + effects.join(' · ') : '';
+          }
+          inputEl.focus();
+        };
+        barEl.appendChild(btn);
+      });
+    }
 
     function save() {
       try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) {}
@@ -197,10 +233,25 @@
     function renderIcons() {
       const q = (document.getElementById('icon-filter').value || '').toLowerCase();
       const ul = document.getElementById('icon-list');
-      ul.innerHTML = ICONS
-        .filter(([k, d]) => (k + ' ' + d).toLowerCase().includes(q))
-        .map(([k, d]) => `<li><span><strong>${k}</strong> — ${d}</span></li>`)
+      ul.innerHTML = ICON_DEFS
+        .filter(d => (`${d.symbol} ${d.label} ${d.effect}`).toLowerCase().includes(q))
+        .map(d => `<li><span><strong>${d.symbol} ${d.label}</strong> — ${d.effect}</span></li>`)
         .join('');
+    }
+
+    function renderItemRow(it, onDelete) {
+      const li = document.createElement('li');
+      const effects = getLinkedEffects(it);
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<strong>${it}</strong>` + (effects.length ? `<span class="item-effect">${effects.join(' · ')}</span>` : '');
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'danger';
+      del.textContent = '✕';
+      del.onclick = onDelete;
+      li.appendChild(wrap);
+      li.appendChild(del);
+      return li;
     }
 
     function render() {
@@ -228,9 +279,11 @@
           <div class="row"><span>PV ${ch.hp}/${ch.hpMax}</span><div><button type="button" data-hp="-1">-</button> <button type="button" data-hp="1">+</button></div></div>
           <div class="row"><span>Effort ${ch.effort}</span><div><button type="button" data-ef="-1">-</button> <button type="button" data-ef="1">+</button></div></div>
           <div class="row" style="justify-content:flex-start;">
-            <input type="text" placeholder="Objet ramassé..." data-item-in="1" style="flex:1; min-width:0;" />
+            <input type="text" placeholder="Arme / objet (ex: Fusil 🎯 ⚡)..." data-item-in="1" style="flex:1; min-width:0;" />
             <button type="button" class="ok" data-item-add="1">+</button>
           </div>
+          <div class="icon-bar" data-chips="1"></div>
+          <span class="item-effect" data-preview="1"></span>
           <ul class="loot" data-item-list="1"></ul>
         `;
         card.querySelector('[data-del="1"]').onclick = () => {
@@ -244,6 +297,12 @@
         card.querySelector('[data-ef="1"]').onclick = () => { ch.effort += 1; save(); };
 
         const itemInput = card.querySelector('[data-item-in="1"]');
+        const previewEl = card.querySelector('[data-preview="1"]');
+        buildIconChips(card.querySelector('[data-chips="1"]'), itemInput, previewEl);
+        itemInput.oninput = () => {
+          const eff = getLinkedEffects(itemInput.value);
+          previewEl.textContent = eff.length ? 'Effets : ' + eff.join(' · ') : '';
+        };
         card.querySelector('[data-item-add="1"]').onclick = () => {
           const val = itemInput.value.trim();
           if (!val) return;
@@ -254,21 +313,23 @@
 
         const itemUl = card.querySelector('[data-item-list="1"]');
         ch.items.forEach((it, i) => {
-          const li = document.createElement('li');
-          li.innerHTML = `<span>${it}</span><button type="button" class="danger">✕</button>`;
-          li.querySelector('button').onclick = () => { ch.items.splice(i, 1); save(); };
-          itemUl.appendChild(li);
+          itemUl.appendChild(renderItemRow(it, () => { ch.items.splice(i, 1); save(); }));
         });
         list.appendChild(card);
       });
 
+      const cargoInput = document.getElementById('cargo-input');
+      const cargoPreview = document.getElementById('cargo-preview');
+      buildIconChips(document.querySelector('.icon-bar[data-target="cargo-input"]'), cargoInput, cargoPreview);
+      cargoInput.oninput = () => {
+        const eff = getLinkedEffects(cargoInput.value);
+        cargoPreview.textContent = eff.length ? 'Effets : ' + eff.join(' · ') : '';
+      };
+
       const cargoUl = document.getElementById('cargo-list');
       cargoUl.innerHTML = '';
       c.ship.cargo.forEach((it, i) => {
-        const li = document.createElement('li');
-        li.innerHTML = `<span>${it}</span><button type="button" class="danger">✕</button>`;
-        li.querySelector('button').onclick = () => { c.ship.cargo.splice(i, 1); save(); };
-        cargoUl.appendChild(li);
+        cargoUl.appendChild(renderItemRow(it, () => { c.ship.cargo.splice(i, 1); save(); }));
       });
 
       const tbody = document.getElementById('xp-body');
